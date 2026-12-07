@@ -9,6 +9,11 @@ router.use(ensureAuthenticated);
 router.use(ensurePasswordChanged);
 router.use(ensureRole(['Admin']));
 
+router.get('/', (req, res) => {
+  const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  res.redirect(`/admin/dashboard${qs}`);
+});
+
 router.get('/dashboard', adminController.getDashboard);
 
 router.get('/settings', adminController.getSettings);

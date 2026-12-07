@@ -263,17 +263,32 @@ exports.createUser = async (req, res, next) => {
       throw new Error('Lecturers must initiate their own onboarding via the self-service portal.');
     }
     
+    const emailToSend = req.body.email || (loginType === 'INSTITUTIONAL_EMAIL' ? loginIdentifier : null);
+
     const user = await UserService.createUser(
-      { loginIdentifier, loginType, password, firstName, lastName },
+      { loginIdentifier, loginType, password, firstName, lastName, ...(emailToSend ? { email: emailToSend } : {}) },
       profileData || {},
       role
     );
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+
+    if (role === 'HOD' && emailToSend) {
+      const mailer = require('../utils/mailer');
+      try {
+        await mailer.sendMail(
+          emailToSend,
+          'WAPTS HOD Account Created',
+          `Welcome to WAPTS. Your Head of Department account has been created.\nUsername: ${loginIdentifier}\nTemporary Password: ${password}\nPlease login to change your password.`
+        );
+      } catch (mailErr) {
+        console.error('Failed to send HOD welcome email:', mailErr);
+      }
+    }
+    if (req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1)) {
       return ResponseHandler.success(res, user, 'User created successfully');
     }
     res.redirect('/admin/users?success=true');
   } catch (err) {
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    if (req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1)) {
       return next(err);
     }
     res.redirect(`/admin/users?error=${encodeURIComponent(err.message)}`);

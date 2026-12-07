@@ -32,7 +32,8 @@ class RegistrationService {
     if (!offering) throw new Error('Course offering not found');
 
     // Rule 1: Must belong to student's department
-    if (offering.courseId.departmentId.toString() !== student.departmentId.toString()) {
+    if (!offering.courseId || !offering.courseId.departmentId || !student.departmentId ||
+        offering.courseId.departmentId.toString() !== student.departmentId.toString()) {
       throw new Error('Course does not belong to the student\'s department');
     }
 
@@ -43,9 +44,12 @@ class RegistrationService {
 
     // Rule 3: Must be active session/semester
     const settings = await SystemSetting.findOne();
-    if (!settings) throw new Error('System settings not configured');
+    if (!settings || !settings.currentAcademicSession || !settings.currentSemester) {
+      throw new Error('Current academic session and semester are not configured');
+    }
     
-    if (offering.sessionId.toString() !== settings.currentAcademicSession.toString() || 
+    if (!offering.sessionId || !offering.semesterId ||
+        offering.sessionId.toString() !== settings.currentAcademicSession.toString() || 
         offering.semesterId.toString() !== settings.currentSemester.toString()) {
       throw new Error('Course offering does not belong to the current active session and semester');
     }
@@ -67,6 +71,7 @@ class RegistrationService {
 
     let currentCredits = 0;
     for (const enr of currentEnrollments) {
+      if (!enr.courseOfferingId || !enr.courseOfferingId.courseId) continue;
       if (enr.courseOfferingId.sessionId.toString() === settings.currentAcademicSession.toString() &&
           enr.courseOfferingId.semesterId.toString() === settings.currentSemester.toString()) {
         currentCredits += enr.courseOfferingId.courseId.creditUnits;
@@ -81,7 +86,7 @@ class RegistrationService {
     // We check all previous enrollments for this specific Course ID
     const pastEnrollments = await Enrollment.find({ studentId }).populate('courseOfferingId');
     for (const enr of pastEnrollments) {
-      if (enr.courseOfferingId.courseId.toString() === offering.courseId._id.toString()) {
+      if (enr.courseOfferingId && enr.courseOfferingId.courseId && enr.courseOfferingId.courseId.toString() === offering.courseId._id.toString()) {
         const result = await Result.findOne({ enrollmentId: enr._id, isPass: true });
         if (result) {
           throw new Error('Student has already passed this course');
@@ -125,14 +130,20 @@ class RegistrationService {
    * Apply recommended registration to a single student
    */
   static async applyRecommendedRegistration(studentId, level, departmentId, sessionId, semesterId, coordinatorId) {
+    if (!sessionId || !semesterId || !departmentId) {
+      throw new Error('Academic session, semester, and department are required for course registration');
+    }
+
     const recommendedOfferings = await CourseOffering.find({
       sessionId,
       semesterId,
       status: 'Published'
     }).populate('courseId');
 
-    const validOfferings = recommendedOfferings.filter(off => 
-      off.courseId.level === parseInt(level) && 
+    const validOfferings = recommendedOfferings.filter(off =>
+      off.courseId &&
+      off.courseId.departmentId &&
+      off.courseId.level === parseInt(level) &&
       off.courseId.departmentId.toString() === departmentId.toString()
     );
 

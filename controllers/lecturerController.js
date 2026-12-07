@@ -548,6 +548,19 @@ exports.createStudent = async (req, res, next) => {
     user.requiresPasswordChange = true;
     await user.save();
 
+    if (email) {
+      const mailer = require('../utils/mailer');
+      try {
+        await mailer.sendMail(
+          email,
+          'WAPTS Student Account Created',
+          `Welcome to WAPTS. Your student account has been created.\nRegistration Number: ${loginIdentifier}\nTemporary Password: ${tempPassword}\nPlease login to change your password.`
+        );
+      } catch (mailErr) {
+        console.error('Failed to send student welcome email:', mailErr);
+      }
+    }
+
     req.session.tempPassword = `Student created. Temporary password for ${loginIdentifier} is: ${tempPassword}`;
     res.redirect('/lecturer/students?success=true');
   } catch (err) {
@@ -578,6 +591,18 @@ exports.importStudents = async (req, res, next) => {
   }
 };
 
+function canManageStudent(lecturerProfile, studentProfile) {
+  return Boolean(
+    lecturerProfile &&
+    lecturerProfile.departmentId &&
+    Array.isArray(lecturerProfile.assignedLevels) &&
+    studentProfile &&
+    studentProfile.departmentId &&
+    studentProfile.departmentId.toString() === lecturerProfile.departmentId.toString() &&
+    lecturerProfile.assignedLevels.includes(studentProfile.level)
+  );
+}
+
 exports.toggleStudentStatus = async (req, res, next) => {
   try {
     const LecturerProfile = require('../models/LecturerProfile');
@@ -588,12 +613,13 @@ exports.toggleStudentStatus = async (req, res, next) => {
     const StudentProfile = require('../models/StudentProfile');
     const studentProfile = await StudentProfile.findOne({ userId: req.params.id });
 
-    if (!studentProfile || studentProfile.departmentId.toString() !== profile.departmentId.toString() || !profile.assignedLevels.includes(studentProfile.level)) {
+    if (!canManageStudent(profile, studentProfile)) {
       throw new Error('Unauthorized to manage this student');
     }
 
     const User = require('../models/User');
     const user = await User.findById(req.params.id);
+    if (!user) throw new Error('Student user not found');
     user.isDeleted = !user.isDeleted;
     await user.save();
 
@@ -613,7 +639,7 @@ exports.editStudentRegNumber = async (req, res, next) => {
     const StudentProfile = require('../models/StudentProfile');
     const studentProfile = await StudentProfile.findOne({ userId: req.params.id });
 
-    if (!studentProfile || studentProfile.departmentId.toString() !== profile.departmentId.toString() || !profile.assignedLevels.includes(studentProfile.level)) {
+    if (!canManageStudent(profile, studentProfile)) {
       throw new Error('Unauthorized to manage this student');
     }
 
@@ -631,6 +657,7 @@ exports.editStudentRegNumber = async (req, res, next) => {
     }
 
     const user = await User.findById(req.params.id);
+    if (!user) throw new Error('Student user not found');
     user.loginIdentifier = newRegNumber.trim();
     await user.save();
 
@@ -651,15 +678,20 @@ exports.getRegistrationView = async (req, res, next) => {
 
     const User = require('../models/User');
     const studentUser = await User.findById(req.params.id);
+    if (!studentUser) {
+      throw new Error('Student user not found');
+    }
     const StudentProfile = require('../models/StudentProfile');
     const studentProfile = await StudentProfile.findOne({ userId: req.params.id });
 
-    if (!studentProfile || studentProfile.departmentId.toString() !== profile.departmentId.toString() || !profile.assignedLevels.includes(studentProfile.level)) {
+    if (!canManageStudent(profile, studentProfile)) {
       throw new Error('Unauthorized to manage this student');
     }
 
     const settings = await SystemSetting.findOne();
-    if (!settings) throw new Error('System settings not configured');
+    if (!settings || !settings.currentAcademicSession || !settings.currentSemester) {
+      throw new Error('Current academic session and semester are not configured');
+    }
 
     const currentEnrollments = await Enrollment.find({
       studentId: studentProfile._id,
@@ -670,10 +702,15 @@ exports.getRegistrationView = async (req, res, next) => {
     });
 
     let currentCredits = 0;
-    const enrolledOfferingIds = currentEnrollments.map(e => e.courseOfferingId._id.toString());
+    const enrolledOfferingIds = currentEnrollments
+      .filter(e => e.courseOfferingId)
+      .map(e => e.courseOfferingId._id.toString());
     const enrolledCourses = [];
 
     for (const enr of currentEnrollments) {
+      if (!enr.courseOfferingId || !enr.courseOfferingId.courseId || !enr.courseOfferingId.sessionId || !enr.courseOfferingId.semesterId) {
+        continue;
+      }
       if (enr.courseOfferingId.sessionId.toString() === settings.currentAcademicSession.toString() &&
           enr.courseOfferingId.semesterId.toString() === settings.currentSemester.toString()) {
         currentCredits += enr.courseOfferingId.courseId.creditUnits;
@@ -687,7 +724,9 @@ exports.getRegistrationView = async (req, res, next) => {
       status: 'Published'
     }).populate('courseId').lean();
 
-    const availableOfferings = allOfferings.filter(o => 
+    const availableOfferings = allOfferings.filter(o =>
+      o.courseId &&
+      o.courseId.departmentId &&
       o.courseId.departmentId.toString() === profile.departmentId.toString() &&
       !enrolledOfferingIds.includes(o._id.toString())
     );
@@ -700,6 +739,7 @@ exports.getRegistrationView = async (req, res, next) => {
       studentProfile,
       currentCredits,
       maxCreditLoad: settings.maxCreditLoad,
+      enrollments: enrolledCourses,
       enrolledCourses,
       recommendedOfferings,
       otherOfferings,
@@ -717,12 +757,14 @@ exports.postCohortRegistration = async (req, res, next) => {
     if (!profile) throw new Error('Lecturer profile not found');
 
     const { level } = req.body;
-    if (!profile.assignedLevels.includes(parseInt(level))) {
+    if (!Array.isArray(profile.assignedLevels) || !profile.assignedLevels.includes(parseInt(level))) {
       throw new Error('Unauthorized level');
     }
 
     const settings = await SystemSetting.findOne();
-    if (!settings) throw new Error('System settings not configured');
+    if (!settings || !settings.currentAcademicSession || !settings.currentSemester) {
+      throw new Error('Current academic session and semester must be configured in Admin Settings');
+    }
 
     const result = await RegistrationService.applyCohortRegistration(
       level,
@@ -746,11 +788,15 @@ exports.postRecommendedRegistration = async (req, res, next) => {
     const StudentProfile = require('../models/StudentProfile');
     const studentProfile = await StudentProfile.findOne({ userId: req.params.id });
 
-    if (!studentProfile || studentProfile.departmentId.toString() !== profile.departmentId.toString() || !profile.assignedLevels.includes(studentProfile.level)) {
+    if (!canManageStudent(profile, studentProfile)) {
       throw new Error('Unauthorized to manage this student');
     }
 
     const settings = await SystemSetting.findOne();
+    if (!settings || !settings.currentAcademicSession || !settings.currentSemester) {
+      throw new Error('Current academic session and semester must be configured in Admin Settings');
+    }
+
     const result = await RegistrationService.applyRecommendedRegistration(
       studentProfile._id,
       studentProfile.level,
@@ -778,7 +824,7 @@ exports.postAddCourse = async (req, res, next) => {
     const StudentProfile = require('../models/StudentProfile');
     const studentProfile = await StudentProfile.findOne({ userId: req.params.id });
 
-    if (!studentProfile || studentProfile.departmentId.toString() !== profile.departmentId.toString() || !profile.assignedLevels.includes(studentProfile.level)) {
+    if (!canManageStudent(profile, studentProfile)) {
       throw new Error('Unauthorized to manage this student');
     }
 
@@ -798,7 +844,7 @@ exports.postRemoveCourse = async (req, res, next) => {
     const StudentProfile = require('../models/StudentProfile');
     const studentProfile = await StudentProfile.findOne({ userId: req.params.id });
 
-    if (!studentProfile || studentProfile.departmentId.toString() !== profile.departmentId.toString() || !profile.assignedLevels.includes(studentProfile.level)) {
+    if (!canManageStudent(profile, studentProfile)) {
       throw new Error('Unauthorized to manage this student');
     }
 
@@ -820,7 +866,7 @@ exports.postBulkRegistrationAction = async (req, res, next) => {
     const StudentProfile = require('../models/StudentProfile');
     const studentProfile = await StudentProfile.findOne({ userId: req.params.id });
 
-    if (!studentProfile || studentProfile.departmentId.toString() !== profile.departmentId.toString() || !profile.assignedLevels.includes(studentProfile.level)) {
+    if (!canManageStudent(profile, studentProfile)) {
       throw new Error('Unauthorized to manage this student');
     }
 

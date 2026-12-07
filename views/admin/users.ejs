@@ -89,93 +89,6 @@
                       </button>
                     </td>
                   </tr>
-
-                <!-- Edit User Modal -->
-                <div class="modal fade" id="editUserModal<%= user._id %>" tabindex="-1" aria-labelledby="editUserModalLabel<%= user._id %>" aria-hidden="true">
-                  <div class="modal-dialog">
-                    <form action="/admin/users/<%= user._id %>/edit" method="POST">
-                      <div class="modal-content border-0 shadow">
-                        <div class="modal-header border-0 pb-0">
-                          <h5 class="modal-title fw-bold" id="editUserModalLabel<%= user._id %>">Edit User: <%= user.firstName %> <%= user.lastName %></h5>
-                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                          <div class="form-floating mb-3">
-                            <input type="text" name="loginIdentifier" class="form-control" id="floatingId<%= user._id %>" required value="<%= user.loginIdentifier %>" placeholder="Identifier">
-                            <label for="floatingId<%= user._id %>">Login Identifier</label>
-                          </div>
-                          <div class="form-floating mb-3">
-                            <input type="text" name="firstName" class="form-control" id="floatingFN<%= user._id %>" required value="<%= user.firstName %>" placeholder="First Name">
-                            <label for="floatingFN<%= user._id %>">First Name</label>
-                          </div>
-                          <div class="form-floating mb-3">
-                            <input type="text" name="lastName" class="form-control" id="floatingLN<%= user._id %>" required value="<%= user.lastName %>" placeholder="Last Name">
-                            <label for="floatingLN<%= user._id %>">Last Name</label>
-                          </div>
-                          <div class="accordion mt-4" id="advancedSettingsAccordion<%= user._id %>">
-                            <div class="accordion-item border-0 shadow-sm">
-                              <h2 class="accordion-header" id="heading<%= user._id %>">
-                                <button class="accordion-button collapsed fw-bold small" type="button" data-bs-toggle="collapse" data-bs-target="#collapse<%= user._id %>" aria-expanded="false" aria-controls="collapse<%= user._id %>">
-                                  <i class="fas fa-cog me-2 text-muted"></i> Advanced Settings (Profile)
-                                </button>
-                              </h2>
-                              <div id="collapse<%= user._id %>" class="accordion-collapse collapse" aria-labelledby="heading<%= user._id %>" data-bs-parent="#advancedSettingsAccordion<%= user._id %>">
-                                <div class="accordion-body bg-light rounded-bottom">
-                                  
-                                  <% if (user.role === 'Student' || user.role === 'Lecturer' || user.role === 'HOD') { %>
-                                    <div class="mb-3">
-                                      <label class="form-label small fw-bold">Department</label>
-                                      <select name="profile_departmentId" class="form-select">
-                                        <option value="">Keep current department</option>
-                                        <% if (typeof departments !== 'undefined' && departments) { %>
-                                          <% departments.forEach(dept => { %>
-                                            <option value="<%= dept._id %>" <%= user.profile && user.profile.departmentId && user.profile.departmentId.toString() === dept._id.toString() ? 'selected' : '' %>><%= dept.name %></option>
-                                          <% }) %>
-                                        <% } %>
-                                      </select>
-                                    </div>
-                                  <% } %>
-
-                                  <% if (user.role === 'Student') { %>
-                                    <div class="mb-3">
-                                      <label class="form-label small fw-bold">Level</label>
-                                      <select name="profile_level" class="form-select">
-                                        <option value="100" <%= user.profile && user.profile.level === 100 ? 'selected' : '' %>>100 Level</option>
-                                        <option value="200" <%= user.profile && user.profile.level === 200 ? 'selected' : '' %>>200 Level</option>
-                                        <option value="300" <%= user.profile && user.profile.level === 300 ? 'selected' : '' %>>300 Level</option>
-                                        <option value="400" <%= user.profile && user.profile.level === 400 ? 'selected' : '' %>>400 Level</option>
-                                        <option value="500" <%= user.profile && user.profile.level === 500 ? 'selected' : '' %>>500 Level</option>
-                                      </select>
-                                    </div>
-                                    <div class="mb-3">
-                                      <label class="form-label small fw-bold">Admission Year</label>
-                                      <input type="text" name="profile_admissionYear" class="form-control" value="<%= user.profile ? user.profile.admissionYear : '' %>">
-                                    </div>
-                                  <% } %>
-
-                                  <% if (user.role === 'HOD') { %>
-                                    <div class="mb-3">
-                                      <label class="form-label small fw-bold">Appointment Date</label>
-                                      <input type="date" name="profile_appointmentDate" class="form-control" value="<%= user.profile && user.profile.appointmentDate ? user.profile.appointmentDate.toISOString().split('T')[0] : '' %>">
-                                    </div>
-                                  <% } %>
-
-                                  <% if (user.role === 'Admin') { %>
-                                    <p class="text-muted small mb-0">No advanced profile settings required for Admin role.</p>
-                                  <% } %>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                        <div class="modal-footer border-0 pt-0">
-                          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                          <button type="submit" class="btn btn-primary px-4" onclick="this.disabled=true; this.innerHTML='Saving...'; this.form.submit();">Save Changes</button>
-                        </div>
-                      </div>
-                    </form>
-                  </div>
-                </div>
               <% }) %>
             <% } else { %>
               <tr>
@@ -195,6 +108,97 @@
     </div>
   </div>
 </div>
+
+<% if (users && users.length > 0) { %>
+  <% users.forEach(user => { %>
+    <!-- Edit User Modal -->
+    <div class="modal fade" id="editUserModal<%= user._id %>" tabindex="-1" aria-labelledby="editUserModalLabel<%= user._id %>" aria-hidden="true">
+      <div class="modal-dialog">
+        <form action="/admin/users/<%= user._id %>/edit" method="POST">
+          <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+              <h5 class="modal-title fw-bold" id="editUserModalLabel<%= user._id %>">Edit User: <%= user.firstName %> <%= user.lastName %></h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <div class="form-floating mb-3">
+                <input type="text" name="loginIdentifier" class="form-control" id="floatingId<%= user._id %>" required value="<%= user.loginIdentifier %>" placeholder="Identifier">
+                <label for="floatingId<%= user._id %>">Login Identifier</label>
+              </div>
+              <div class="form-floating mb-3">
+                <input type="text" name="firstName" class="form-control" id="floatingFN<%= user._id %>" required value="<%= user.firstName %>" placeholder="First Name">
+                <label for="floatingFN<%= user._id %>">First Name</label>
+              </div>
+              <div class="form-floating mb-3">
+                <input type="text" name="lastName" class="form-control" id="floatingLN<%= user._id %>" required value="<%= user.lastName %>" placeholder="Last Name">
+                <label for="floatingLN<%= user._id %>">Last Name</label>
+              </div>
+              <div class="accordion mt-4" id="advancedSettingsAccordion<%= user._id %>">
+                <div class="accordion-item border-0 shadow-sm">
+                  <h2 class="accordion-header" id="heading<%= user._id %>">
+                    <button class="accordion-button collapsed fw-bold small" type="button" data-bs-toggle="collapse" data-bs-target="#collapse<%= user._id %>" aria-expanded="false" aria-controls="collapse<%= user._id %>">
+                      <i class="fas fa-cog me-2 text-muted"></i> Advanced Settings (Profile)
+                    </button>
+                  </h2>
+                  <div id="collapse<%= user._id %>" class="accordion-collapse collapse" aria-labelledby="heading<%= user._id %>" data-bs-parent="#advancedSettingsAccordion<%= user._id %>">
+                    <div class="accordion-body bg-light rounded-bottom">
+                      
+                      <% if (user.role === 'Student' || user.role === 'Lecturer' || user.role === 'HOD') { %>
+                        <div class="mb-3">
+                          <label class="form-label small fw-bold">Department</label>
+                          <select name="profile_departmentId" class="form-select">
+                            <option value="">Keep current department</option>
+                            <% if (typeof departments !== 'undefined' && departments) { %>
+                              <% departments.forEach(dept => { %>
+                                <option value="<%= dept._id %>" <%= user.profile && user.profile.departmentId && user.profile.departmentId.toString() === dept._id.toString() ? 'selected' : '' %>><%= dept.name %></option>
+                              <% }) %>
+                            <% } %>
+                          </select>
+                        </div>
+                      <% } %>
+
+                      <% if (user.role === 'Student') { %>
+                        <div class="mb-3">
+                          <label class="form-label small fw-bold">Level</label>
+                          <select name="profile_level" class="form-select">
+                            <option value="100" <%= user.profile && user.profile.level === 100 ? 'selected' : '' %>>100 Level</option>
+                            <option value="200" <%= user.profile && user.profile.level === 200 ? 'selected' : '' %>>200 Level</option>
+                            <option value="300" <%= user.profile && user.profile.level === 300 ? 'selected' : '' %>>300 Level</option>
+                            <option value="400" <%= user.profile && user.profile.level === 400 ? 'selected' : '' %>>400 Level</option>
+                            <option value="500" <%= user.profile && user.profile.level === 500 ? 'selected' : '' %>>500 Level</option>
+                          </select>
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label small fw-bold">Admission Year</label>
+                          <input type="text" name="profile_admissionYear" class="form-control" value="<%= user.profile ? user.profile.admissionYear : '' %>">
+                        </div>
+                      <% } %>
+
+                      <% if (user.role === 'HOD') { %>
+                        <div class="mb-3">
+                          <label class="form-label small fw-bold">Appointment Date</label>
+                          <input type="date" name="profile_appointmentDate" class="form-control" value="<%= user.profile && user.profile.appointmentDate ? user.profile.appointmentDate.toISOString().split('T')[0] : '' %>">
+                        </div>
+                      <% } %>
+
+                      <% if (user.role === 'Admin') { %>
+                        <p class="text-muted small mb-0">No advanced profile settings required for Admin role.</p>
+                      <% } %>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+              <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-primary px-4" onclick="if(!this.form.reportValidity()) return false; this.disabled=true; this.innerHTML='Saving...'; this.form.submit();">Save Changes</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  <% }) %>
+<% } %>
 
 <form id="singleActionForm" action="/admin/users/bulk-action" method="POST" class="d-none">
   <input type="hidden" name="action" id="singleActionType">
@@ -311,7 +315,7 @@
         </div>
         <div class="modal-footer border-0 pt-0">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-primary px-4" onclick="this.disabled=true; this.innerHTML='Creating...'; this.form.submit();">Create User</button>
+          <button type="submit" class="btn btn-primary px-4" onclick="if(!this.form.reportValidity()) return false; this.disabled=true; this.innerHTML='Creating...'; this.form.submit();">Create User</button>
         </div>
       </div>
     </form>

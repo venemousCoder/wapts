@@ -415,8 +415,17 @@ exports.approveLecturerRequest = async (req, res, next) => {
 
     await AuditService.log('APPROVE_LECTURER_REQUEST', 'LecturerRequest', request._id, request, null, req.user._id, req.ip, 'System');
 
-    // Simulate email notification
-    console.log(`[EMAIL SIMULATION] To: ${request.email} | Subject: WAPTS Account Approved | Body: Your account has been approved. Your username is ${request.staffNumber} or ${request.email} and your temporary password is ${tempPassword}. Please login to change it.`);
+    // Send email notification
+    const mailer = require('../utils/mailer');
+    try {
+      await mailer.sendMail(
+        request.email,
+        'WAPTS Account Approved',
+        `Your account has been approved. Your username is ${request.staffNumber} or ${request.email} and your temporary password is ${tempPassword}. Please login to change it.`
+      );
+    } catch (mailErr) {
+      console.error('Failed to send approval email:', mailErr);
+    }
 
     res.redirect('/hod/lecturer-requests?success=Request%20Approved');
   } catch (err) {

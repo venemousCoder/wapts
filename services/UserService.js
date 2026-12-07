@@ -18,15 +18,20 @@ class UserService {
 
     await newUser.save();
 
-    if (role === 'Student') {
-      const profile = new StudentProfile({ ...profileData, userId: newUser._id });
-      await profile.save();
-    } else if (role === 'Lecturer') {
-      const profile = new LecturerProfile({ ...profileData, userId: newUser._id });
-      await profile.save();
-    } else if (role === 'HOD') {
-      const profile = new HodProfile({ ...profileData, userId: newUser._id });
-      await profile.save();
+    try {
+      if (role === 'Student') {
+        const profile = new StudentProfile({ ...profileData, userId: newUser._id });
+        await profile.save();
+      } else if (role === 'Lecturer') {
+        const profile = new LecturerProfile({ ...profileData, userId: newUser._id });
+        await profile.save();
+      } else if (role === 'HOD') {
+        const profile = new HodProfile({ ...profileData, userId: newUser._id });
+        await profile.save();
+      }
+    } catch (profileErr) {
+      await User.findByIdAndDelete(newUser._id);
+      throw profileErr;
     }
 
     return newUser;

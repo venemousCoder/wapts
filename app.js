@@ -25,7 +25,8 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Middlewares
 app.use(helmet({
-  contentSecurityPolicy: false // Disabled for dev, configure properly for prod
+  contentSecurityPolicy: false, // Disabled for dev, configure properly for prod
+  referrerPolicy: { policy: 'same-origin' }
 }));
 app.use(compression());
 app.use(cors());
