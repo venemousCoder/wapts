@@ -273,9 +273,14 @@
               </div>
             </div>
             <div class="col-md-6">
-              <div class="form-floating">
-                <input type="password" name="password" class="form-control" id="floatingAddPass" placeholder="Password" required>
-                <label for="floatingAddPass" class="required-indicator">Password</label>
+              <div class="input-group">
+                <div class="form-floating">
+                  <input type="password" name="password" class="form-control border-end-0" id="floatingAddPass" placeholder="Password" required>
+                  <label for="floatingAddPass" class="required-indicator">Password</label>
+                </div>
+                <button class="btn btn-light bg-white border border-start-0 text-muted toggle-password" type="button" data-target="#floatingAddPass" aria-label="Show password" title="Show password">
+                  <i class="fas fa-eye"></i>
+                </button>
               </div>
             </div>
             <div class="col-md-6">
