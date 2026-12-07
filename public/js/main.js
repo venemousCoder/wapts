@@ -28,10 +28,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
   const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
 
-  // Card Hover Effects (Fallback for older CSS if needed)
+  // Card Hover Effects (skip cards containing tables or modals to preserve stacking context)
   const cards = document.querySelectorAll('.card');
   cards.forEach(card => {
-    card.classList.add('card-hover'); // Let CSS handle the hover
+    if (!card.querySelector('table, .modal')) {
+      card.classList.add('card-hover');
+    }
   });
 
   // Global Chart.js Defaults if Chart is defined
