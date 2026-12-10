@@ -63,6 +63,14 @@
           <h5 class="fw-bold"><i class="fas fa-cog text-muted me-2"></i> Security Settings</h5>
         </div>
         <div class="card-body">
+          <h6 class="fw-bold text-dark mb-2">Biometric Authentication</h6>
+          <p class="text-muted small mb-3">Use your device's fingerprint sensor, Face ID, or screen lock to sign in faster without typing your password.</p>
+          <div id="biometricAlert" class="d-none" role="alert"></div>
+          <button type="button" id="biometricRegisterBtn" class="btn btn-outline-primary rounded-pill px-4">
+            <i class="fas fa-fingerprint me-2"></i> Enable Biometric Login on This Device
+          </button>
+
+          <hr class="my-4">
           <form action="/profile/update" method="POST">
             <h6 class="fw-bold text-dark mb-3">Change Password</h6>
             

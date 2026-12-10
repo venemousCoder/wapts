@@ -12,5 +12,8 @@ module.exports = {
   MAILTRAP_USER: process.env.MAILTRAP_USER || '',
   MAILTRAP_PASS: process.env.MAILTRAP_PASS || '',
   MAILTRAP_FROM_EMAIL: process.env.MAILTRAP_FROM_EMAIL || 'noreply@wapts.edu',
-  MAILTRAP_FROM_NAME: process.env.MAILTRAP_FROM_NAME || 'WAPTS System'
+  MAILTRAP_FROM_NAME: process.env.MAILTRAP_FROM_NAME || 'WAPTS System',
+  RP_NAME: process.env.RP_NAME,
+  RP_ID: process.env.RP_ID,
+  RP_ORIGIN: process.env.RP_ORIGIN
 };

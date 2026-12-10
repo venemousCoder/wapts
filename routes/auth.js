@@ -4,6 +4,8 @@ const authController = require('../controllers/authController');
 const { body } = require('express-validator');
 const { validate } = require('../middlewares/validationMiddleware');
 const rateLimit = require('express-rate-limit');
+const webAuthnController = require('../controllers/webAuthnController');
+const { ensureAuthenticated } = require('../middlewares/authMiddleware');
 
 const loginLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 15 minutes
@@ -21,7 +23,12 @@ router.post('/login', loginLimiter, [
 router.get('/logout', authController.logout);
 router.post('/logout', authController.logout);
 
-const { ensureAuthenticated } = require('../middlewares/authMiddleware');
+// Biometric / WebAuthn routes
+router.get('/webauthn/register/options', ensureAuthenticated, webAuthnController.getRegisterOptions);
+router.post('/webauthn/register/verify', ensureAuthenticated, webAuthnController.verifyRegister);
+router.post('/webauthn/login/options', webAuthnController.getLoginOptions);
+router.post('/webauthn/login/verify', webAuthnController.verifyLogin);
+
 router.get('/change-password', ensureAuthenticated, authController.getChangePassword);
 router.post('/change-password', ensureAuthenticated, [
   body('newPassword').isLength({ min: 6 }).withMessage('Password must be at least 6 characters long'),
