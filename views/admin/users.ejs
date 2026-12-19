@@ -133,6 +133,15 @@
                 <input type="text" name="lastName" class="form-control" id="floatingLN<%= user._id %>" required value="<%= user.lastName %>" placeholder="Last Name">
                 <label for="floatingLN<%= user._id %>">Last Name</label>
               </div>
+              <div class="form-floating mb-3">
+                <select name="role" class="form-select" id="floatingRole<%= user._id %>" required>
+                  <option value="Student" <%= user.role === 'Student' ? 'selected' : '' %>>Student</option>
+                  <option value="Lecturer" <%= user.role === 'Lecturer' ? 'selected' : '' %>>Lecturer</option>
+                  <option value="HOD" <%= user.role === 'HOD' ? 'selected' : '' %>>HOD</option>
+                  <option value="Admin" <%= user.role === 'Admin' ? 'selected' : '' %>>Admin</option>
+                </select>
+                <label for="floatingRole<%= user._id %>">Role</label>
+              </div>
               <div class="accordion mt-4" id="advancedSettingsAccordion<%= user._id %>">
                 <div class="accordion-item border-0 shadow-sm">
                   <h2 class="accordion-header" id="heading<%= user._id %>">
@@ -287,7 +296,6 @@
               <div class="form-floating">
                 <select name="role" class="form-select" id="floatingAddRole" required onchange="toggleRoleFields(this.value)">
                   <option value="HOD">HOD</option>
-                  <option value="Admin">Admin</option>
                 </select>
                 <label for="floatingAddRole" class="required-indicator">Role</label>
               </div>

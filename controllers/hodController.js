@@ -217,21 +217,74 @@ exports.postPublishAllResults = async (req, res, next) => {
 exports.postBulkLecturerRequestAction = async (req, res, next) => {
   try {
     const { action, requestIds, reason } = req.body;
-    const LecturerProfile = require('../models/LecturerProfile');
+    const HodProfile = require('../models/HodProfile');
+    const profile = await HodProfile.findOne({ userId: req.user._id, isDeleted: false });
+    if (!profile) throw new Error('HOD profile not found');
+
+    const LecturerRequest = require('../models/LecturerRequest');
+    const UserService = require('../services/UserService');
+    const AuditService = require('../services/AuditService');
+    const mailer = require('../utils/mailer');
     
     let successCount = 0;
     
     for (const requestId of requestIds) {
       try {
-        const profile = await LecturerProfile.findById(requestId);
-        if (profile && profile.status === 'Pending') {
+        const request = await LecturerRequest.findById(requestId);
+        if (!request || request.departmentId.toString() !== profile.departmentId.toString()) {
+          continue;
+        }
+
+        if (request.status === 'Pending') {
           if (action === 'approve') {
-            profile.status = 'Approved';
+            // Deterministic temp password (lowercase last name + 123)
+            const tempPassword = request.lastName.toLowerCase().replace(/[^a-z]/g, '') + '123';
+
+            const user = await UserService.createUser(
+              {
+                loginIdentifier: request.staffNumber,
+                loginType: 'INSTITUTIONAL_EMAIL',
+                password: tempPassword,
+                firstName: request.firstName,
+                lastName: request.lastName,
+                email: request.email,
+                phoneNumber: request.phone
+              },
+              {
+                departmentId: request.departmentId,
+                designation: request.academicRank
+              },
+              'Lecturer'
+            );
+
+            user.requiresPasswordChange = true;
+            await user.save();
+
+            request.status = 'Approved';
+            request.reviewedBy = req.user._id;
+            request.reviewedAt = new Date();
+            await request.save();
+
+            await AuditService.log('APPROVE_LECTURER_REQUEST', 'LecturerRequest', request._id, request, null, req.user._id, req.ip, 'System');
+
+            try {
+              await mailer.sendMail(
+                request.email,
+                'WAPTS Account Approved',
+                `Your account has been approved. Your username is ${request.staffNumber} or ${request.email} and your temporary password is ${tempPassword}. Please login to change it.`
+              );
+            } catch (mailErr) {
+              console.error('Failed to send approval email:', mailErr);
+            }
           } else if (action === 'reject') {
-            profile.status = 'Rejected';
-            profile.rejectionReason = reason || 'Bulk rejected by HOD';
+            request.status = 'Rejected';
+            request.rejectionReason = reason || 'Bulk rejected by HOD';
+            request.reviewedBy = req.user._id;
+            request.reviewedAt = new Date();
+            await request.save();
+
+            await AuditService.log('REJECT_LECTURER_REQUEST', 'LecturerRequest', request._id, request, null, req.user._id, req.ip, 'System');
           }
-          await profile.save();
           successCount++;
         }
       } catch (err) {

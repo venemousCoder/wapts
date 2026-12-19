@@ -66,9 +66,10 @@ router.get('/grades', adminController.getGrades);
 router.get('/users', adminController.getUsers);
 router.post('/users', [
   body('loginIdentifier').notEmpty().withMessage('loginIdentifier is required'),
+  body('role').optional().isIn(['Admin', 'HOD', 'Lecturer', 'Student']).withMessage('Invalid role'),
   body('loginType').isIn(['ADMIN_USERNAME', 'INSTITUTIONAL_EMAIL', 'REG_NUMBER']).withMessage('Invalid loginType'),
   body('password').notEmpty().withMessage('password is required'),
-  body('role').isIn(['Admin', 'HOD', 'Lecturer', 'Student']).withMessage('Invalid role'),
+  body('role').isIn(['HOD', 'Lecturer', 'Student']).withMessage('Invalid role or creating Admin accounts is not allowed'),
   body('firstName').notEmpty().withMessage('firstName is required'),
   body('lastName').notEmpty().withMessage('lastName is required')
 ], validate, adminController.createUser);
@@ -76,7 +77,8 @@ router.post('/users', [
 router.post('/users/:id/edit', [
   body('firstName').notEmpty().withMessage('firstName is required'),
   body('lastName').notEmpty().withMessage('lastName is required'),
-  body('loginIdentifier').notEmpty().withMessage('loginIdentifier is required')
+  body('loginIdentifier').notEmpty().withMessage('loginIdentifier is required'),
+  body('role').optional().isIn(['Admin', 'HOD', 'Lecturer', 'Student']).withMessage('Invalid role')
 ], validate, adminController.updateUser);
 
 router.post('/users/:id/toggle-status', adminController.toggleUserStatus);

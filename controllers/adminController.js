@@ -256,6 +256,9 @@ exports.createUser = async (req, res, next) => {
   try {
     const { loginIdentifier, loginType, password, role, firstName, lastName, ...profileData } = req.body;
     
+    if (role === 'Admin') {
+      throw new Error('Admins are not allowed to create other Admin accounts.');
+    }
     if (role === 'Student') {
       throw new Error('Students can only be registered by a Head of Department.');
     }
@@ -297,18 +300,40 @@ exports.createUser = async (req, res, next) => {
 
 exports.updateUser = async (req, res, next) => {
   try {
-    const { firstName, lastName, loginIdentifier, profile_departmentId, profile_level, profile_admissionYear, profile_appointmentDate } = req.body;
+    const { firstName, lastName, loginIdentifier, role, profile_departmentId, profile_level, profile_admissionYear, profile_appointmentDate } = req.body;
     const user = await User.findById(req.params.id);
     if (!user) throw new Error('User not found');
-    
-    user.firstName = firstName;
-    user.lastName = lastName;
-    user.loginIdentifier = loginIdentifier;
-    await user.save();
 
     const StudentProfile = require('../models/StudentProfile');
     const LecturerProfile = require('../models/LecturerProfile');
     const HodProfile = require('../models/HodProfile');
+
+    const previousRole = user.role;
+    const nextRole = (role && ['Admin', 'HOD', 'Lecturer', 'Student'].includes(role)) ? role : previousRole;
+
+    // If promoting/updating to HOD for a department, ensure no active HOD holds it
+    // and clean up any stale HodProfile left behind by a previously demoted user.
+    if (nextRole === 'HOD' && profile_departmentId) {
+      const existingHod = await HodProfile.findOne({ departmentId: profile_departmentId, userId: { $ne: user._id } });
+      if (existingHod) {
+        const existingHodUser = await User.findById(existingHod.userId);
+        if (existingHodUser && existingHodUser.role === 'HOD' && !existingHodUser.isDeleted) {
+          throw new Error('This department already has an active HOD. Please demote the current HOD first.');
+        }
+        await HodProfile.deleteOne({ _id: existingHod._id });
+      }
+    }
+
+    user.firstName = firstName;
+    user.lastName = lastName;
+    user.loginIdentifier = loginIdentifier;
+    user.role = nextRole;
+    await user.save();
+
+    // Remove the old HodProfile when demoting/changing a user away from HOD
+    if (previousRole === 'HOD' && nextRole !== 'HOD') {
+      await HodProfile.deleteOne({ userId: user._id });
+    }
 
     let profileUpdate = {};
     if (profile_departmentId) profileUpdate.departmentId = profile_departmentId;
@@ -326,6 +351,10 @@ exports.updateUser = async (req, res, next) => {
     } else if (user.role === 'HOD') {
       if (profile_appointmentDate) profileUpdate.appointmentDate = profile_appointmentDate;
       if (Object.keys(profileUpdate).length > 0) {
+        const existingOwnHod = await HodProfile.findOne({ userId: user._id });
+        if (!existingOwnHod && !profileUpdate.appointmentDate) {
+          profileUpdate.appointmentDate = new Date();
+        }
         await HodProfile.findOneAndUpdate({ userId: user._id }, { $set: profileUpdate }, { upsert: true, new: true, runValidators: true });
       }
     }
