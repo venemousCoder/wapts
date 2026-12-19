@@ -1,18 +1,18 @@
 document.addEventListener('DOMContentLoaded', () => {
-  // Sidebar Mobile Toggle
-  const sidebar = document.getElementById('sidebar');
-  const sidebarToggle = document.getElementById('sidebarToggle');
-  const sidebarCloseBtn = document.getElementById('sidebarCloseBtn');
+  // Mobile Top-Nav Drawer Toggle
+  const commandNav = document.getElementById('commandNav');
+  const navToggle = document.getElementById('sidebarToggle');
+  const navCloseBtn = document.getElementById('sidebarCloseBtn');
 
-  if (sidebarToggle && sidebar) {
-    sidebarToggle.addEventListener('click', () => {
-      sidebar.classList.add('show');
+  if (navToggle && commandNav) {
+    navToggle.addEventListener('click', () => {
+      commandNav.classList.toggle('show');
     });
   }
 
-  if (sidebarCloseBtn && sidebar) {
-    sidebarCloseBtn.addEventListener('click', () => {
-      sidebar.classList.remove('show');
+  if (navCloseBtn && commandNav) {
+    navCloseBtn.addEventListener('click', () => {
+      commandNav.classList.remove('show');
     });
   }
 
@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initialize Bootstrap Tooltips
   const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
-  const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+  [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
 
   // Card Hover Effects (skip cards containing tables or modals to preserve stacking context)
   const cards = document.querySelectorAll('.card');
@@ -38,10 +38,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Global Chart.js Defaults if Chart is defined
   if (typeof Chart !== 'undefined') {
-    Chart.defaults.font.family = "'Inter', system-ui, -apple-system, sans-serif";
-    Chart.defaults.color = "#64748b"; // text-muted
-    Chart.defaults.plugins.tooltip.backgroundColor = "rgba(15, 61, 129, 0.9)";
-    Chart.defaults.plugins.tooltip.padding = 10;
-    Chart.defaults.plugins.tooltip.cornerRadius = 8;
+    Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
+    Chart.defaults.color = "#587061";
+    Chart.defaults.plugins.tooltip.backgroundColor = "rgba(9, 45, 25, 0.94)";
+    Chart.defaults.plugins.tooltip.borderColor = "rgba(134, 239, 172, 0.35)";
+    Chart.defaults.plugins.tooltip.borderWidth = 1;
+    Chart.defaults.plugins.tooltip.padding = 12;
+    Chart.defaults.plugins.tooltip.cornerRadius = 10;
   }
 });

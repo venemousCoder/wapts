@@ -276,8 +276,8 @@ exports.createUser = async (req, res, next) => {
       try {
         await mailer.sendMail(
           emailToSend,
-          'WAPTS HOD Account Created',
-          `Welcome to WAPTS. Your Head of Department account has been created.\nUsername: ${loginIdentifier}\nTemporary Password: ${password}\nPlease login to change your password.`
+          'PMS HOD Account Created',
+          `Welcome to PMS. Your Head of Department account has been created.\nUsername: ${loginIdentifier}\nTemporary Password: ${password}\nPlease login to change your password.`
         );
       } catch (mailErr) {
         console.error('Failed to send HOD welcome email:', mailErr);

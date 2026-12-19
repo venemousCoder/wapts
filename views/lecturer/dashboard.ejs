@@ -1,140 +1,146 @@
-<div class="row align-items-center mb-4">
-  <div class="col-md-8">
-    <h2 class="fw-bold mb-1 text-dark">Lecturer Dashboard</h2>
-    <p class="text-muted mb-0">Welcome back, <%= user.firstName %>.</p>
+<section class="hero-banner">
+  <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+    <div>
+      <div class="hero-eyebrow">
+        <span class="pulse-dot"></span> Faculty Portal
+      </div>
+      <h1 class="hero-title">Lecturer Dashboard</h1>
+      <p class="hero-subtitle">Welcome back, <%= user.firstName %>. Manage attendance, assessments, and course scores.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/lecturer/results" class="btn btn-outline-light">
+        <i class="fas fa-poll me-2"></i> Results
+      </a>
+      <a href="/lecturer/attendance" class="btn btn-hero">
+        <i class="fas fa-clipboard-list me-2"></i> Take Attendance
+      </a>
+    </div>
   </div>
-  <div class="col-md-4 text-md-end mt-3 mt-md-0">
-    <a href="/lecturer/attendance" class="btn btn-primary shadow-sm">
-      <i class="fas fa-clipboard-list me-2"></i> Take Attendance
-    </a>
-  </div>
-</div>
+</section>
 
-<div class="row g-4 mb-4">
+<!-- Architectural KPI Grid -->
+<div class="row g-3 g-lg-4 mb-4">
   <div class="col-md-4">
-    <div class="card stat-card h-100 border-0 shadow-sm border-start border-primary border-4">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center">
+    <div class="card stat-card h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2">
           <div>
-            <h6 class="text-muted text-uppercase fw-bold mb-2" style="font-size: 0.75rem;">Active Courses</h6>
-            <h3 class="fw-bold text-dark mb-0"><%= activeCourses %></h3>
+            <div class="kpi-label">Active Courses</div>
+            <div class="kpi-value"><%= activeCourses %></div>
           </div>
           <div class="icon-circle bg-primary bg-opacity-10 text-primary">
             <i class="fas fa-book-open"></i>
           </div>
         </div>
-        <div class="mt-3 text-primary small fw-medium">
-          <i class="fas fa-calendar me-1"></i> Current Semester
+        <div class="kpi-meta text-primary">
+          <i class="fas fa-calendar"></i> Current semester
         </div>
       </div>
     </div>
   </div>
   <div class="col-md-4">
-    <div class="card stat-card h-100 border-0 shadow-sm border-start border-success border-4">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center">
+    <div class="card stat-card accent-success h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2">
           <div>
-            <h6 class="text-muted text-uppercase fw-bold mb-2" style="font-size: 0.75rem;">Total Students</h6>
-            <h3 class="fw-bold text-dark mb-0"><%= totalStudents %></h3>
+            <div class="kpi-label">Total Students</div>
+            <div class="kpi-value"><%= totalStudents %></div>
           </div>
           <div class="icon-circle bg-success bg-opacity-10 text-success">
             <i class="fas fa-users"></i>
           </div>
         </div>
-        <div class="mt-3 text-success small fw-medium">
-          <i class="fas fa-user-graduate me-1"></i> Across all courses
+        <div class="kpi-meta text-success">
+          <i class="fas fa-user-graduate"></i> Across all courses
         </div>
       </div>
     </div>
   </div>
   <div class="col-md-4">
-    <div class="card stat-card h-100 border-0 shadow-sm border-start border-warning border-4">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center">
+    <div class="card stat-card accent-warning h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2">
           <div>
-            <h6 class="text-muted text-uppercase fw-bold mb-2" style="font-size: 0.75rem;">Pending Assessments</h6>
-            <h3 class="fw-bold text-warning mb-0"><%= pendingAssessments %></h3>
+            <div class="kpi-label">Pending Assessments</div>
+            <div class="kpi-value text-warning"><%= pendingAssessments %></div>
           </div>
           <div class="icon-circle bg-warning bg-opacity-10 text-warning">
             <i class="fas fa-tasks"></i>
           </div>
         </div>
-        <div class="mt-3 text-warning small fw-medium">
-          <i class="fas fa-clock me-1"></i> Drafts to publish
+        <div class="kpi-meta text-warning">
+          <i class="fas fa-clock"></i> Drafts to publish
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<div class="row g-4">
-  <div class="col-12">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white border-bottom-0 pt-4 pb-2 d-flex justify-content-between align-items-center">
-        <h5 class="card-title fw-bold text-dark"><i class="fas fa-chalkboard-teacher me-2 text-primary"></i> My Course Offerings</h5>
-        <a href="/lecturer/courses" class="btn btn-sm btn-light text-primary">View All</a>
-      </div>
-      <div class="card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+<!-- Course Offerings Table -->
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div>
+      <div class="font-mono-meta text-primary mb-1">Teaching Load</div>
+      <h5 class="card-title">My Course Offerings</h5>
+    </div>
+    <a href="/lecturer/courses" class="btn btn-sm btn-outline-primary">View All</a>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-4">Course</th>
+            <th>Semester</th>
+            <th>Capacity</th>
+            <th class="text-end pe-4">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (assignedOfferings && assignedOfferings.length > 0) { %>
+            <% assignedOfferings.forEach(offering => { %>
               <tr>
-                <th class="ps-4">Course</th>
-                <th>Semester</th>
-                <th>Capacity</th>
-                <th class="text-end pe-4">Actions</th>
+                <td class="ps-4">
+                  <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-primary bg-opacity-10 text-primary px-2 py-2" style="min-width: 72px;">
+                      <%= offering.courseId.code %>
+                    </span>
+                    <div class="fw-bold text-dark"><%= offering.courseId.title %></div>
+                  </div>
+                </td>
+                <td>
+                  <span class="badge bg-secondary bg-opacity-10 text-secondary">
+                    <i class="far fa-calendar-alt me-1"></i> <%= offering.semesterId ? offering.semesterId.name : 'N/A' %>
+                  </span>
+                </td>
+                <td>
+                  <span class="fw-semibold text-dark tabular-nums">
+                    <i class="fas fa-user-friends text-muted me-2"></i><%= offering.capacity %>
+                  </span>
+                </td>
+                <td class="text-end pe-4">
+                  <a href="/lecturer/courses" class="btn btn-sm btn-light me-1" data-bs-toggle="tooltip" title="Manage Course">
+                    <i class="fas fa-cog me-1"></i> Manage
+                  </a>
+                  <a href="/lecturer/assessments?courseOfferingId=<%= offering._id %>" class="btn btn-sm btn-primary" data-bs-toggle="tooltip" title="Upload Scores">
+                    <i class="fas fa-upload me-1"></i> Scores
+                  </a>
+                </td>
               </tr>
-            </thead>
-            <tbody class="border-top-0">
-              <% if (assignedOfferings && assignedOfferings.length > 0) { %>
-                <% assignedOfferings.forEach(offering => { %>
-                  <tr>
-                    <td class="ps-4 py-3">
-                      <div class="d-flex align-items-center">
-                        <div class="icon-circle bg-light text-primary me-3 fw-bold" style="width: 40px; height: 40px; font-size: 0.9rem;">
-                          <%= offering.courseId.code %>
-                        </div>
-                        <div>
-                          <h6 class="mb-0 fw-bold text-dark"><%= offering.courseId.title %></h6>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-3 py-2">
-                        <i class="far fa-calendar-alt me-1"></i> <%= offering.semesterId ? offering.semesterId.name : 'N/A' %>
-                      </span>
-                    </td>
-                    <td>
-                      <div class="d-flex align-items-center">
-                        <i class="fas fa-user-friends text-muted me-2"></i>
-                        <span class="fw-medium text-dark"><%= offering.capacity %></span>
-                      </div>
-                    </td>
-                    <td class="text-end pe-4">
-                      <a href="/lecturer/courses" class="btn btn-sm btn-light text-primary rounded-circle shadow-sm me-1" data-bs-toggle="tooltip" title="Manage Course">
-                        <i class="fas fa-cog"></i>
-                      </a>
-                      <a href="/lecturer/assessments?courseOfferingId=<%= offering._id %>" class="btn btn-sm btn-primary rounded-circle shadow-sm" data-bs-toggle="tooltip" title="Upload Scores">
-                        <i class="fas fa-upload"></i>
-                      </a>
-                    </td>
-                  </tr>
-                <% }) %>
-              <% } else { %>
-                <tr>
-                  <td colspan="4" class="text-center py-5">
-                    <div class="empty-state p-0">
-                      <i class="fas fa-book-open text-muted opacity-50 mb-3" style="font-size: 2.5rem;"></i>
-                      <h6 class="fw-bold">No Courses Assigned</h6>
-                      <p class="small mb-0">You have not been assigned to teach any courses this semester.</p>
-                    </div>
-                  </td>
-                </tr>
-              <% } %>
-            </tbody>
-          </table>
-        </div>
-      </div>
+            <% }) %>
+          <% } else { %>
+            <tr>
+              <td colspan="4" class="text-center py-5">
+                <div class="empty-state p-0">
+                  <i class="fas fa-book-open"></i>
+                  <h6>No Courses Assigned</h6>
+                  <p class="small mb-0">You have not been assigned to teach any courses this semester.</p>
+                </div>
+              </td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
     </div>
   </div>
 </div>

@@ -25,7 +25,7 @@ const AttendanceRecord = require('../models/AttendanceRecord');
 async function seedDatabase() {
   try {
     console.log('Connecting to MongoDB...');
-    await mongoose.connect('mongodb://127.0.0.1:27017/wapts_dev');
+    await mongoose.connect('mongodb://127.0.0.1:27017/pms_dev');
     console.log('Connected.');
 
     console.log('Clearing existing data...');
@@ -44,11 +44,11 @@ async function seedDatabase() {
       role: 'Admin',
       firstName: 'System',
       lastName: 'Administrator',
-      email: 'admin@wapts.edu'
+      email: 'admin@pms.edu'
     });
 
     const setting = await SystemSetting.create({
-      institutionName: 'WAPTS University',
+      institutionName: 'PMS University',
       academicYear: '2025/2026',
       activeSemester: 'First',
       maxCreditUnitsPerSemester: 24,
@@ -70,14 +70,14 @@ async function seedDatabase() {
     const deptSE = await Department.create({ name: 'Software Engineering', code: 'SEN', faculty: 'Engineering' });
 
     const hodCsUser = await User.create({
-      loginIdentifier: 'hod.csc@wapts.edu', loginType: 'INSTITUTIONAL_EMAIL', passwordHash: adminHash,
-      role: 'HOD', firstName: 'Alan', lastName: 'Turing', email: 'hod.csc@wapts.edu'
+      loginIdentifier: 'hod.csc@pms.edu', loginType: 'INSTITUTIONAL_EMAIL', passwordHash: adminHash,
+      role: 'HOD', firstName: 'Alan', lastName: 'Turing', email: 'hod.csc@pms.edu'
     });
     const hodCs = await HodProfile.create({ userId: hodCsUser._id, departmentId: deptCS._id, appointmentDate: new Date() });
     
     const hodSeUser = await User.create({
-      loginIdentifier: 'hod.sen@wapts.edu', loginType: 'INSTITUTIONAL_EMAIL', passwordHash: adminHash,
-      role: 'HOD', firstName: 'Ada', lastName: 'Lovelace', email: 'hod.sen@wapts.edu'
+      loginIdentifier: 'hod.sen@pms.edu', loginType: 'INSTITUTIONAL_EMAIL', passwordHash: adminHash,
+      role: 'HOD', firstName: 'Ada', lastName: 'Lovelace', email: 'hod.sen@pms.edu'
     });
     const hodSe = await HodProfile.create({ userId: hodSeUser._id, departmentId: deptSE._id, appointmentDate: new Date() });
 
@@ -91,20 +91,20 @@ async function seedDatabase() {
     // 3. Lecturers
     const lect1User = await User.create({
       loginIdentifier: 'ST-1001', loginType: 'INSTITUTIONAL_EMAIL', passwordHash: adminHash,
-      role: 'Lecturer', firstName: 'John', lastName: 'Von Neumann', email: 'john@wapts.edu'
+      role: 'Lecturer', firstName: 'John', lastName: 'Von Neumann', email: 'john@pms.edu'
     });
     const lect1 = await LecturerProfile.create({ userId: lect1User._id, departmentId: deptCS._id, designation: 'Professor', approvalStatus: 'Active' });
 
     const lect2User = await User.create({
       loginIdentifier: 'ST-1002', loginType: 'INSTITUTIONAL_EMAIL', passwordHash: adminHash,
-      role: 'Lecturer', firstName: 'Grace', lastName: 'Hopper', email: 'grace@wapts.edu'
+      role: 'Lecturer', firstName: 'Grace', lastName: 'Hopper', email: 'grace@pms.edu'
     });
     // Grace Hopper is a Level Coordinator for 100L SEN
     const lect2 = await LecturerProfile.create({ userId: lect2User._id, departmentId: deptSE._id, designation: 'Senior Lecturer', approvalStatus: 'Active', responsibilities: ['LEVEL_COORDINATOR'], assignedLevels: [100] });
 
     const lect3User = await User.create({
       loginIdentifier: 'ST-1003', loginType: 'INSTITUTIONAL_EMAIL', passwordHash: adminHash,
-      role: 'Lecturer', firstName: 'Linus', lastName: 'Torvalds', email: 'linus@wapts.edu'
+      role: 'Lecturer', firstName: 'Linus', lastName: 'Torvalds', email: 'linus@pms.edu'
     });
     const lect3 = await LecturerProfile.create({ userId: lect3User._id, departmentId: deptSE._id, designation: 'Lecturer I', approvalStatus: 'Active' });
 
@@ -129,19 +129,19 @@ async function seedDatabase() {
     // 6. Students & Enrollments
     const student1User = await User.create({
       loginIdentifier: 'U25CSC001', loginType: 'REG_NUMBER', passwordHash: adminHash,
-      role: 'Student', firstName: 'Alice', lastName: 'Smith', email: 'alice@wapts.edu'
+      role: 'Student', firstName: 'Alice', lastName: 'Smith', email: 'alice@pms.edu'
     });
     const stud1 = await StudentProfile.create({ userId: student1User._id, departmentId: deptCS._id, level: 100, admissionYear: '2025' });
 
     const student2User = await User.create({
       loginIdentifier: 'U25SEN001', loginType: 'REG_NUMBER', passwordHash: adminHash,
-      role: 'Student', firstName: 'Bob', lastName: 'Johnson', email: 'bob@wapts.edu'
+      role: 'Student', firstName: 'Bob', lastName: 'Johnson', email: 'bob@pms.edu'
     });
     const stud2 = await StudentProfile.create({ userId: student2User._id, departmentId: deptSE._id, level: 100, admissionYear: '2025' });
 
     const student3User = await User.create({
       loginIdentifier: 'U24CSC001', loginType: 'REG_NUMBER', passwordHash: adminHash,
-      role: 'Student', firstName: 'Charlie', lastName: 'Brown', email: 'charlie@wapts.edu'
+      role: 'Student', firstName: 'Charlie', lastName: 'Brown', email: 'charlie@pms.edu'
     });
     const stud3 = await StudentProfile.create({ userId: student3User._id, departmentId: deptCS._id, level: 200, admissionYear: '2024' });
 

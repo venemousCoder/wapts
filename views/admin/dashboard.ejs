@@ -1,148 +1,167 @@
-<div class="row align-items-center mb-4">
-  <div class="col-md-8">
-    <h2 class="fw-bold mb-1 text-dark">Welcome, <%= user.firstName %>!</h2>
-    <p class="text-muted mb-0">Here's an overview of the system today.</p>
+<section class="hero-banner">
+  <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+    <div>
+      <div class="hero-eyebrow">
+        <span class="pulse-dot"></span> Admin Console
+      </div>
+      <h1 class="hero-title">Welcome back, <%= user.firstName %>.</h1>
+      <p class="hero-subtitle">System-wide overview of users, departments, and recent administrative activity.</p>
+    </div>
+    <div>
+      <button class="btn btn-hero" data-bs-toggle="modal" data-bs-target="#quickActionModal">
+        <i class="fas fa-bolt me-2"></i> Quick Action
+      </button>
+    </div>
   </div>
-  <div class="col-md-4 text-md-end mt-3 mt-md-0">
-    <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#quickActionModal">
-      <i class="fas fa-bolt me-2"></i> Quick Action
-    </button>
-  </div>
-</div>
+</section>
 
-<div class="row g-4 mb-4">
-  <div class="col-md-3">
-    <div class="card stat-card h-100 border-0 shadow-sm border-start border-primary border-4">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center">
+<!-- Architectural KPI Grid -->
+<div class="row g-3 g-lg-4 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card stat-card h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2">
           <div>
-            <h6 class="text-muted text-uppercase fw-bold mb-2" style="font-size: 0.75rem;">Total Students</h6>
-            <h3 class="fw-bold text-dark mb-0"><%= totalStudents %></h3>
+            <div class="kpi-label">Total Students</div>
+            <div class="kpi-value"><%= totalStudents %></div>
           </div>
           <div class="icon-circle bg-primary bg-opacity-10 text-primary">
             <i class="fas fa-user-graduate"></i>
           </div>
         </div>
-        <div class="mt-3 text-success small fw-medium">
-          <i class="fas fa-arrow-up me-1"></i> Active in DB
+        <div class="kpi-meta text-success">
+          <i class="fas fa-arrow-up"></i> Active in database
         </div>
       </div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card stat-card h-100 border-0 shadow-sm border-start border-info border-4">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card stat-card accent-info h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2">
           <div>
-            <h6 class="text-muted text-uppercase fw-bold mb-2" style="font-size: 0.75rem;">Active Lecturers</h6>
-            <h3 class="fw-bold text-dark mb-0"><%= activeLecturers %></h3>
+            <div class="kpi-label">Active Lecturers</div>
+            <div class="kpi-value"><%= activeLecturers %></div>
           </div>
           <div class="icon-circle bg-info bg-opacity-10 text-info">
             <i class="fas fa-chalkboard-teacher"></i>
           </div>
         </div>
-        <div class="mt-3 text-info small fw-medium">
-          <i class="fas fa-check-circle me-1"></i> Approved
+        <div class="kpi-meta text-info">
+          <i class="fas fa-check-circle"></i> Approved faculty
         </div>
       </div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card stat-card h-100 border-0 shadow-sm border-start border-warning border-4">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card stat-card accent-warning h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2">
           <div>
-            <h6 class="text-muted text-uppercase fw-bold mb-2" style="font-size: 0.75rem;">Departments</h6>
-            <h3 class="fw-bold text-dark mb-0"><%= totalDepartments %></h3>
+            <div class="kpi-label">Departments</div>
+            <div class="kpi-value"><%= totalDepartments %></div>
           </div>
           <div class="icon-circle bg-warning bg-opacity-10 text-warning">
             <i class="fas fa-building"></i>
           </div>
         </div>
-        <div class="mt-3 text-warning small fw-medium">
-          <i class="fas fa-sitemap me-1"></i> Faculties
+        <div class="kpi-meta text-warning">
+          <i class="fas fa-sitemap"></i> Registered faculties
         </div>
       </div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card stat-card h-100 border-0 shadow-sm border-start border-success border-4">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card stat-card accent-success h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2">
           <div>
-            <h6 class="text-muted text-uppercase fw-bold mb-2" style="font-size: 0.75rem;">System Health</h6>
-            <h3 class="fw-bold text-success mb-0">100%</h3>
+            <div class="kpi-label">System Health</div>
+            <div class="kpi-value text-success">100%</div>
           </div>
           <div class="icon-circle bg-success bg-opacity-10 text-success">
             <i class="fas fa-heartbeat"></i>
           </div>
         </div>
-        <div class="mt-3 text-success small fw-medium">
-          <i class="fas fa-shield-alt me-1"></i> All systems operational
+        <div class="kpi-meta text-success">
+          <i class="fas fa-shield-alt"></i> All systems operational
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<div class="row g-4 mb-4">
-  <!-- Analytics Chart -->
-  <div class="col-lg-7">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white border-0 pt-4 pb-2 d-flex justify-content-between align-items-center">
-        <h5 class="card-title fw-bold text-primary"><i class="fas fa-chart-bar me-2"></i> User Distribution</h5>
+<!-- Reversed Bento Row: Audit Feed + Chart + Quick Links -->
+<div class="row g-4">
+  <div class="col-lg-5 order-lg-2">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div>
+          <div class="font-mono-meta text-primary mb-1">Breakdown</div>
+          <h5 class="card-title">User Distribution</h5>
+        </div>
+        <span class="badge bg-primary bg-opacity-10 text-primary">LIVE</span>
       </div>
-      <div class="card-body">
-        <div style="position: relative; height: 300px; width: 100%;">
+      <div class="card-body d-flex align-items-center justify-content-center p-4">
+        <div style="position: relative; height: 290px; width: 100%;">
           <canvas id="userDistributionChart"></canvas>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Recent Audit Logs -->
-  <div class="col-lg-5">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white border-0 pt-4 pb-2 d-flex justify-content-between align-items-center">
-        <h5 class="card-title fw-bold text-dark"><i class="fas fa-history me-2"></i> Recent Audit Logs</h5>
-        <a href="#" class="btn btn-sm btn-light text-primary">View All</a>
+  <div class="col-lg-7 order-lg-1">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div>
+          <div class="font-mono-meta text-muted mb-1">Activity Stream</div>
+          <h5 class="card-title">Recent Audit Logs</h5>
+        </div>
+        <a href="/admin/users" class="btn btn-sm btn-light">Manage Users</a>
       </div>
       <div class="card-body p-0">
-        <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+        <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
           <table class="table table-hover align-middle mb-0">
-            <tbody class="border-top-0">
+            <thead>
+              <tr>
+                <th class="ps-4">Event</th>
+                <th>Actor / Scope</th>
+                <th class="text-end pe-4">Time</th>
+              </tr>
+            </thead>
+            <tbody>
               <% if (recentLogs && recentLogs.length > 0) { %>
                 <% recentLogs.slice(0, 6).forEach(log => { %>
                   <tr>
-                    <td class="ps-4 py-3 border-bottom border-light">
-                      <div class="d-flex align-items-center">
-                        <div class="icon-circle bg-light text-secondary me-3" style="width: 40px; height: 40px; font-size: 1rem;">
+                    <td class="ps-4">
+                      <div class="d-flex align-items-center gap-3">
+                        <div class="icon-circle bg-primary bg-opacity-10 text-primary" style="width: 36px; height: 36px; font-size: 0.85rem;">
                           <i class="fas fa-bolt"></i>
                         </div>
-                        <div>
-                          <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.9rem;">
-                            <%= log.action.replace(/_/g, ' ') %>
-                          </h6>
-                          <div class="text-muted small">
-                            <% if (log.userId) { %>
-                              <%= log.userId.firstName %> (<%= log.resource %>)
-                            <% } else { %>
-                              System Request
-                            <% } %>
-                            &bull; <%= new Date(log.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) %>
-                          </div>
-                        </div>
+                        <span class="fw-semibold text-dark"><%= log.action.replace(/_/g, ' ') %></span>
                       </div>
+                    </td>
+                    <td class="text-muted small">
+                      <% if (log.userId) { %>
+                        <strong class="text-dark"><%= log.userId.firstName %></strong> &middot; <%= log.resource %>
+                      <% } else { %>
+                        System Request
+                      <% } %>
+                    </td>
+                    <td class="text-end pe-4">
+                      <span class="font-mono-meta text-muted">
+                        <%= new Date(log.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) %>
+                      </span>
                     </td>
                   </tr>
                 <% }) %>
               <% } else { %>
                 <tr>
-                  <td class="text-center py-5">
+                  <td colspan="3" class="text-center py-5">
                     <div class="empty-state p-0">
-                      <i class="fas fa-clipboard-list text-muted opacity-50 mb-3" style="font-size: 2.5rem;"></i>
-                      <h6 class="fw-bold">No Audit Logs</h6>
-                      <p class="small">System activity will appear here.</p>
+                      <i class="fas fa-clipboard-list"></i>
+                      <h6>No Audit Logs</h6>
+                      <p class="small mb-0">System activity will appear here.</p>
                     </div>
                   </td>
                 </tr>
@@ -158,39 +177,45 @@
 <!-- Quick Action Modal -->
 <div class="modal fade" id="quickActionModal" tabindex="-1" aria-labelledby="quickActionModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-header border-0 pb-0">
-        <h5 class="modal-title fw-bold" id="quickActionModalLabel">Quick Actions</h5>
+    <div class="modal-content">
+      <div class="modal-header border-bottom">
+        <div>
+          <div class="font-mono-meta text-primary">Shortcuts</div>
+          <h5 class="modal-title fw-bold mb-0" id="quickActionModalLabel">Quick Actions</h5>
+        </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body p-4">
         <div class="d-grid gap-3">
-          <a href="/admin/users" class="btn btn-outline-primary p-3 text-start d-flex align-items-center rounded-3">
-            <div class="icon-circle bg-primary bg-opacity-10 text-primary me-3">
+          <a href="/admin/users" class="action-tile">
+            <div class="icon-circle bg-primary bg-opacity-10 text-primary">
               <i class="fas fa-user-plus"></i>
             </div>
             <div>
               <h6 class="fw-bold mb-0">Manage Users</h6>
               <small class="text-muted">Create or edit users across all roles</small>
             </div>
+            <i class="fas fa-arrow-right ms-auto text-muted"></i>
           </a>
-          <a href="/admin/departments" class="btn btn-outline-warning p-3 text-start d-flex align-items-center rounded-3">
-            <div class="icon-circle bg-warning bg-opacity-10 text-warning me-3">
+          <a href="/admin/departments" class="action-tile">
+            <div class="icon-circle bg-warning bg-opacity-10 text-warning">
               <i class="fas fa-building"></i>
             </div>
             <div>
               <h6 class="fw-bold mb-0">Manage Departments</h6>
               <small class="text-muted">Add new departments or assign HODs</small>
             </div>
+            <i class="fas fa-arrow-right ms-auto text-muted"></i>
           </a>
-          <a href="/admin/settings" class="btn btn-outline-secondary p-3 text-start d-flex align-items-center rounded-3">
-            <div class="icon-circle bg-secondary bg-opacity-10 text-secondary me-3">
+          <a href="/admin/settings" class="action-tile">
+            <div class="icon-circle bg-secondary bg-opacity-10 text-secondary">
               <i class="fas fa-cog"></i>
             </div>
             <div>
               <h6 class="fw-bold mb-0">System Settings</h6>
               <small class="text-muted">Update academic session and semester</small>
             </div>
+            <i class="fas fa-arrow-right ms-auto text-muted"></i>
           </a>
         </div>
       </div>
@@ -209,26 +234,27 @@ document.addEventListener('DOMContentLoaded', function() {
         datasets: [{
           data: [<%= totalStudents %>, <%= activeLecturers %>, <%= totalDepartments %>, 1],
           backgroundColor: [
-            '#16a34a', // Success green for students
+            '#15803d', // Primary emerald for students
             '#0284c7', // Info blue for lecturers
             '#d97706', // Warning amber for HODs
-            '#dc2626'  // Danger red for admins
+            '#0f2418'  // Deep forest for admins
           ],
-          borderWidth: 0,
-          hoverOffset: 4
+          borderWidth: 2,
+          borderColor: '#ffffff',
+          hoverOffset: 6
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '70%',
+        cutout: '72%',
         plugins: {
           legend: {
             position: 'bottom',
             labels: {
-              padding: 20,
+              padding: 18,
               usePointStyle: true,
-              pointStyle: 'circle'
+              pointStyle: 'rectRounded'
             }
           }
         }

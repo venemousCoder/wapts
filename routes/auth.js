@@ -4,7 +4,6 @@ const authController = require('../controllers/authController');
 const { body } = require('express-validator');
 const { validate } = require('../middlewares/validationMiddleware');
 const rateLimit = require('express-rate-limit');
-const webAuthnController = require('../controllers/webAuthnController');
 const { ensureAuthenticated } = require('../middlewares/authMiddleware');
 
 const loginLimiter = rateLimit({
@@ -23,11 +22,14 @@ router.post('/login', loginLimiter, [
 router.get('/logout', authController.logout);
 router.post('/logout', authController.logout);
 
-// Biometric / WebAuthn routes
-router.get('/webauthn/register/options', ensureAuthenticated, webAuthnController.getRegisterOptions);
-router.post('/webauthn/register/verify', ensureAuthenticated, webAuthnController.verifyRegister);
-router.post('/webauthn/login/options', webAuthnController.getLoginOptions);
-router.post('/webauthn/login/verify', webAuthnController.verifyLogin);
+// Biometric / WebAuthn routes disabled
+const biometricsDisabled = (req, res) => {
+  res.status(403).json({ success: false, message: 'Biometric authentication is currently disabled.' });
+};
+router.get('/webauthn/register/options', ensureAuthenticated, biometricsDisabled);
+router.post('/webauthn/register/verify', ensureAuthenticated, biometricsDisabled);
+router.post('/webauthn/login/options', biometricsDisabled);
+router.post('/webauthn/login/verify', biometricsDisabled);
 
 router.get('/change-password', ensureAuthenticated, authController.getChangePassword);
 router.post('/change-password', ensureAuthenticated, [

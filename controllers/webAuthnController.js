@@ -14,14 +14,14 @@ const env = require('../config/env');
 function getRelyingParty(req) {
   if (process.env.NODE_ENV === 'production') {
     return {
-      rpName: env.RP_NAME || 'WAPTS',
+      rpName: env.RP_NAME || 'PMS',
       rpID: env.RP_ID,
       rpOrigin: env.RP_ORIGIN
     };
   }
 
   return {
-    rpName: env.RP_NAME || 'WAPTS',
+    rpName: env.RP_NAME || 'PMS',
     rpID: env.RP_ID || req.hostname,
     rpOrigin: env.RP_ORIGIN || `${req.protocol}://${req.get('host')}`
   };

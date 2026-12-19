@@ -4,7 +4,7 @@ const StudentAssessment = require('../models/StudentAssessment');
 const Result = require('../models/Result');
 const Assessment = require('../models/Assessment');
 
-mongoose.connect('mongodb://localhost:27017/wapts', { useNewUrlParser: true, useUnifiedTopology: true })
+mongoose.connect('mongodb://localhost:27017/pms', { useNewUrlParser: true, useUnifiedTopology: true })
   .then(async () => {
     try {
       const scales = await GradeScale.find({});

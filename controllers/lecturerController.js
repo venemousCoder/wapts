@@ -553,8 +553,8 @@ exports.createStudent = async (req, res, next) => {
       try {
         await mailer.sendMail(
           email,
-          'WAPTS Student Account Created',
-          `Welcome to WAPTS. Your student account has been created.\nRegistration Number: ${loginIdentifier}\nTemporary Password: ${tempPassword}\nPlease login to change your password.`
+          'PMS Student Account Created',
+          `Welcome to PMS. Your student account has been created.\nRegistration Number: ${loginIdentifier}\nTemporary Password: ${tempPassword}\nPlease login to change your password.`
         );
       } catch (mailErr) {
         console.error('Failed to send student welcome email:', mailErr);

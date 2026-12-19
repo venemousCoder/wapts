@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const GradeScale = require('../models/GradeScale');
 const StudentAssessment = require('../models/StudentAssessment');
 
-mongoose.connect('mongodb://localhost:27017/wapts', { useNewUrlParser: true, useUnifiedTopology: true })
+mongoose.connect('mongodb://localhost:27017/pms', { useNewUrlParser: true, useUnifiedTopology: true })
   .then(async () => {
     try {
       await GradeScale.deleteMany({});

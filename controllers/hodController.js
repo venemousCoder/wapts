@@ -214,32 +214,147 @@ exports.postPublishAllResults = async (req, res, next) => {
   }
 };
 
+async function processApproveLecturerRequest(requestId, hodProfile, req) {
+  const LecturerRequest = require('../models/LecturerRequest');
+  const UserService = require('../services/UserService');
+  const AuditService = require('../services/AuditService');
+  const mailer = require('../utils/mailer');
+
+  const request = await LecturerRequest.findById(requestId);
+  if (!request || request.departmentId.toString() !== hodProfile.departmentId.toString()) {
+    throw new Error('Request not found or unauthorized');
+  }
+
+  if (request.status !== 'Pending') {
+    throw new Error('Request has already been processed');
+  }
+
+  // Deterministic temp password (lowercase last name + 123)
+  const tempPassword = request.lastName.toLowerCase().replace(/[^a-z]/g, '') + '123';
+
+  const user = await UserService.createUser(
+    {
+      loginIdentifier: request.staffNumber,
+      loginType: 'INSTITUTIONAL_EMAIL',
+      password: tempPassword,
+      firstName: request.firstName,
+      lastName: request.lastName,
+      email: request.email,
+      phoneNumber: request.phone
+    },
+    {
+      departmentId: request.departmentId,
+      designation: request.academicRank,
+      approvalStatus: 'Approved'
+    },
+    'Lecturer'
+  );
+
+  user.requiresPasswordChange = true;
+  await user.save();
+
+  request.status = 'Approved';
+  request.reviewedBy = req.user._id;
+  request.reviewedAt = new Date();
+  await request.save();
+
+  await AuditService.log(
+    'APPROVE_LECTURER_REQUEST',
+    'LecturerRequest',
+    request._id,
+    req.user,
+    null,
+    { status: 'Approved' },
+    req.ip,
+    'System'
+  );
+
+  try {
+    await mailer.sendMail(
+      request.email,
+      'PMS Account Approved',
+      `Your account has been approved. Your username is ${request.staffNumber} or ${request.email} and your temporary password is ${tempPassword}. Please login to change it.`
+    );
+  } catch (mailErr) {
+    console.error('Failed to send approval email:', mailErr);
+  }
+
+  return request;
+}
+
+async function processRejectLecturerRequest(requestId, hodProfile, req, reason) {
+  const LecturerRequest = require('../models/LecturerRequest');
+  const AuditService = require('../services/AuditService');
+
+  const request = await LecturerRequest.findById(requestId);
+  if (!request || request.departmentId.toString() !== hodProfile.departmentId.toString()) {
+    throw new Error('Request not found or unauthorized');
+  }
+
+  if (request.status !== 'Pending') {
+    throw new Error('Request has already been processed');
+  }
+
+  request.status = 'Rejected';
+  request.rejectionReason = reason || 'No reason provided';
+  request.reviewedBy = req.user._id;
+  request.reviewedAt = new Date();
+  await request.save();
+
+  await AuditService.log(
+    'REJECT_LECTURER_REQUEST',
+    'LecturerRequest',
+    request._id,
+    req.user,
+    null,
+    { status: 'Rejected', reason: request.rejectionReason },
+    req.ip,
+    'System'
+  );
+
+  console.log(`[EMAIL SIMULATION] To: ${request.email} | Subject: PMS Account Rejected | Body: Your account request was rejected. Reason: ${request.rejectionReason}`);
+
+  return request;
+}
+
 exports.postBulkLecturerRequestAction = async (req, res, next) => {
   try {
     const { action, requestIds, reason } = req.body;
-    const LecturerProfile = require('../models/LecturerProfile');
-    
+    const HodProfile = require('../models/HodProfile');
+    const profile = await HodProfile.findOne({ userId: req.user._id, isDeleted: false });
+    if (!profile) throw new Error('HOD profile not found');
+
+    const ids = Array.isArray(requestIds) ? requestIds : [requestIds];
     let successCount = 0;
-    
-    for (const requestId of requestIds) {
+    const errors = [];
+
+    for (const requestId of ids) {
       try {
-        const profile = await LecturerProfile.findById(requestId);
-        if (profile && profile.status === 'Pending') {
-          if (action === 'approve') {
-            profile.status = 'Approved';
-          } else if (action === 'reject') {
-            profile.status = 'Rejected';
-            profile.rejectionReason = reason || 'Bulk rejected by HOD';
-          }
-          await profile.save();
-          successCount++;
+        if (action === 'approve') {
+          await processApproveLecturerRequest(requestId, profile, req);
+        } else if (action === 'reject') {
+          await processRejectLecturerRequest(requestId, profile, req, reason || 'Bulk rejected by HOD');
         }
+        successCount++;
       } catch (err) {
         console.error(`Failed to ${action} request ${requestId}:`, err);
+        errors.push(err.message);
       }
     }
-    
-    res.redirect(`/hod/lecturer-requests?success=${successCount}+requests+successfully+${action}d`);
+
+    const actionVerb = action === 'approve' ? 'approved' : 'rejected';
+    if (successCount === 0) {
+      const errorMessage = errors.length > 0
+        ? `Failed to ${action} selected request(s): ${errors[0]}`
+        : `No pending requests were ${actionVerb}.`;
+      return res.redirect(`/hod/lecturer-requests?error=${encodeURIComponent(errorMessage)}`);
+    }
+
+    const message = `${successCount} ${successCount === 1 ? 'request' : 'requests'} successfully ${actionVerb}`;
+    if (errors.length > 0) {
+      return res.redirect(`/hod/lecturer-requests?success=${encodeURIComponent(message)}&error=${encodeURIComponent(`${errors.length} request(s) failed: ${errors[0]}`)}`);
+    }
+    res.redirect(`/hod/lecturer-requests?success=${encodeURIComponent(message)}`);
   } catch (err) {
     res.redirect(`/hod/lecturer-requests?error=${encodeURIComponent(err.message)}`);
   }
@@ -371,61 +486,7 @@ exports.approveLecturerRequest = async (req, res, next) => {
     const profile = await HodProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) throw new Error('HOD profile not found');
 
-    const LecturerRequest = require('../models/LecturerRequest');
-    const request = await LecturerRequest.findById(req.params.id);
-    
-    if (!request || request.departmentId.toString() !== profile.departmentId.toString()) {
-      throw new Error('Request not found or unauthorized');
-    }
-    
-    if (request.status !== 'Pending') {
-      throw new Error('Request has already been processed');
-    }
-
-    const UserService = require('../services/UserService');
-    const AuditService = require('../services/AuditService');
-    
-    // Deterministic temp password (lowercase last name + 123)
-    const tempPassword = request.lastName.toLowerCase().replace(/[^a-z]/g, '') + '123';
-    
-    const user = await UserService.createUser(
-      {
-        loginIdentifier: request.staffNumber,
-        loginType: 'INSTITUTIONAL_EMAIL',
-        password: tempPassword,
-        firstName: request.firstName,
-        lastName: request.lastName,
-        email: request.email,
-        phoneNumber: request.phone
-      },
-      {
-        departmentId: request.departmentId,
-        designation: request.academicRank
-      },
-      'Lecturer'
-    );
-    
-    user.requiresPasswordChange = true;
-    await user.save();
-
-    request.status = 'Approved';
-    request.reviewedBy = req.user._id;
-    request.reviewedAt = new Date();
-    await request.save();
-
-    await AuditService.log('APPROVE_LECTURER_REQUEST', 'LecturerRequest', request._id, request, null, req.user._id, req.ip, 'System');
-
-    // Send email notification
-    const mailer = require('../utils/mailer');
-    try {
-      await mailer.sendMail(
-        request.email,
-        'WAPTS Account Approved',
-        `Your account has been approved. Your username is ${request.staffNumber} or ${request.email} and your temporary password is ${tempPassword}. Please login to change it.`
-      );
-    } catch (mailErr) {
-      console.error('Failed to send approval email:', mailErr);
-    }
+    await processApproveLecturerRequest(req.params.id, profile, req);
 
     res.redirect('/hod/lecturer-requests?success=Request%20Approved');
   } catch (err) {
@@ -439,27 +500,7 @@ exports.rejectLecturerRequest = async (req, res, next) => {
     const profile = await HodProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) throw new Error('HOD profile not found');
 
-    const LecturerRequest = require('../models/LecturerRequest');
-    const request = await LecturerRequest.findById(req.params.id);
-    
-    if (!request || request.departmentId.toString() !== profile.departmentId.toString()) {
-      throw new Error('Request not found or unauthorized');
-    }
-
-    if (request.status !== 'Pending') {
-      throw new Error('Request has already been processed');
-    }
-
-    request.status = 'Rejected';
-    request.rejectionReason = req.body.reason || 'No reason provided';
-    request.reviewedBy = req.user._id;
-    request.reviewedAt = new Date();
-    await request.save();
-
-    const AuditService = require('../services/AuditService');
-    await AuditService.log('REJECT_LECTURER_REQUEST', 'LecturerRequest', request._id, request, null, req.user._id, req.ip, 'System');
-
-    console.log(`[EMAIL SIMULATION] To: ${request.email} | Subject: WAPTS Account Rejected | Body: Your account request was rejected. Reason: ${request.rejectionReason}`);
+    await processRejectLecturerRequest(req.params.id, profile, req, req.body.reason);
 
     res.redirect('/hod/lecturer-requests?success=Request%20Rejected');
   } catch (err) {
