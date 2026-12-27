@@ -11,10 +11,12 @@ exports.getDashboard = async (req, res, next) => {
   try {
     const AuditLog = require('../models/AuditLog');
     
-    const [totalStudents, activeLecturers, totalDepartments, recentLogs] = await Promise.all([
-      User.countDocuments({ role: 'Student', isDeleted: false }),
-      User.countDocuments({ role: 'Lecturer', isDeleted: false }),
-      Department.countDocuments({ isDeleted: false }),
+    const [totalStudents, activeLecturers, totalHods, totalAdmins, totalDepartments, recentLogs] = await Promise.all([
+      User.countDocuments({ role: 'Student', isDeleted: { $ne: true } }),
+      User.countDocuments({ role: 'Lecturer', isDeleted: { $ne: true } }),
+      User.countDocuments({ role: 'HOD', isDeleted: { $ne: true } }),
+      User.countDocuments({ role: 'Admin', isDeleted: { $ne: true } }),
+      Department.countDocuments({ isDeleted: { $ne: true } }),
       AuditLog.find()
         .populate('userId', 'loginIdentifier firstName lastName')
         .sort({ createdAt: -1 })
@@ -25,6 +27,8 @@ exports.getDashboard = async (req, res, next) => {
     const data = {
       totalStudents,
       activeLecturers,
+      totalHods,
+      totalAdmins,
       totalDepartments,
       recentLogs
     };

@@ -930,96 +930,212 @@ exports.assignLecturer = async (req, res, next) => {
 exports.getAnalytics = async (req, res, next) => {
   try {
     const HodProfile = require('../models/HodProfile');
-    const profile = await HodProfile.findOne({ userId: req.user._id, isDeleted: false });
-    
-    if (!profile) {
-      return res.render('hod/analytics', { error: 'Your HOD profile is incomplete.' });
+    const profile = await HodProfile.findOne({ userId: req.user._id, isDeleted: false }).populate('departmentId').lean();
+
+    const emptyPayload = {
+      departmentName: '',
+      passRate: 0,
+      averageScore: 0,
+      gradedCount: 0,
+      pendingDraftCount: 0,
+      totalStudents: 0,
+      totalEnrollments: 0,
+      activeCourses: 0,
+      topCourse: { code: 'N/A', rate: 0, title: 'No graded data yet' },
+      gradeDistribution: { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 },
+      courseStats: [],
+      alerts: [],
+      semesters: [],
+      selectedScope: 'all',
+      activeSemesterId: null
+    };
+
+    if (!profile || !profile.departmentId) {
+      return res.render('hod/analytics', {
+        ...emptyPayload,
+        error: 'Your HOD profile is incomplete or not assigned to a department.'
+      });
     }
 
     const Course = require('../models/Course');
-    const courses = await Course.find({ departmentId: profile.departmentId, isDeleted: false }).lean();
-    const courseIds = courses.map(c => c._id);
-    
     const CourseOffering = require('../models/CourseOffering');
-    const offerings = await CourseOffering.find({ courseId: { $in: courseIds } }).populate('courseId').lean();
-    const offeringIds = offerings.map(o => o._id);
-
     const Enrollment = require('../models/Enrollment');
-    const enrollments = await Enrollment.find({ courseOfferingId: { $in: offeringIds } }).lean();
-    
     const Result = require('../models/Result');
-    const enrollmentIds = enrollments.map(e => e._id);
-    const results = await Result.find({ enrollmentId: { $in: enrollmentIds } }).lean();
+    const StudentProfile = require('../models/StudentProfile');
+    const Semester = require('../models/Semester');
+    const SystemSetting = require('../models/SystemSetting');
 
-    // Overall pass rate
+    const deptId = profile.departmentId._id || profile.departmentId;
+    const departmentName = profile.departmentId.name || '';
+
+    const [courses, totalStudents, semesters, settings] = await Promise.all([
+      Course.find({ departmentId: deptId, isDeleted: { $ne: true } }).lean(),
+      StudentProfile.countDocuments({ departmentId: deptId, isDeleted: { $ne: true } }),
+      Semester.find().populate('sessionId', 'name').sort({ createdAt: -1 }).lean(),
+      SystemSetting.findOne().lean()
+    ]);
+
+    const courseIds = courses.map(c => c._id);
+    const activeSemesterId = settings && settings.currentSemester ? settings.currentSemester.toString() : null;
+    const selectedScope = String(req.query.scope || 'all');
+
+    const offeringQuery = { courseId: { $in: courseIds }, isDeleted: { $ne: true } };
+    if (selectedScope === 'current' && activeSemesterId) {
+      offeringQuery.semesterId = activeSemesterId;
+    } else if (selectedScope !== 'all' && selectedScope !== 'current' && /^[0-9a-fA-F]{24}$/.test(selectedScope)) {
+      offeringQuery.semesterId = selectedScope;
+    }
+
+    const offerings = await CourseOffering.find(offeringQuery)
+      .populate('courseId')
+      .populate('sessionId', 'name')
+      .populate('semesterId', 'name')
+      .lean();
+    const validOfferings = offerings.filter(o => o.courseId);
+    const offeringIds = validOfferings.map(o => o._id);
+
+    const enrollments = offeringIds.length
+      ? await Enrollment.find({ courseOfferingId: { $in: offeringIds } }).lean()
+      : [];
+    const enrollmentMap = new Map(enrollments.map(e => [e._id.toString(), e]));
+    const enrollmentIds = enrollments.map(e => e._id);
+
+    const results = enrollmentIds.length
+      ? await Result.find({ enrollmentId: { $in: enrollmentIds } }).lean()
+      : [];
+
+    // Overall graded vs draft results
     const gradedResults = results.filter(r => r.status !== 'Draft');
+    const pendingDraftCount = results.filter(r => r.status === 'Draft').length;
     const passedResults = gradedResults.filter(r => r.isPass);
-    const passRate = gradedResults.length ? Math.round((passedResults.length / gradedResults.length) * 100) : 0;
+    const passRate = gradedResults.length
+      ? Math.round((passedResults.length / gradedResults.length) * 100)
+      : 0;
+    const averageScore = gradedResults.length
+      ? parseFloat((gradedResults.reduce((sum, r) => sum + (Number(r.finalScore) || 0), 0) / gradedResults.length).toFixed(1))
+      : 0;
+
+    // Grade Distribution (NUC A–F)
+    const gradeDistribution = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
+    gradedResults.forEach(r => {
+      const letter = String(r.letterGrade || 'F').toUpperCase();
+      if (Object.prototype.hasOwnProperty.call(gradeDistribution, letter)) {
+        gradeDistribution[letter]++;
+      } else {
+        gradeDistribution.F++;
+      }
+    });
 
     // Active Courses
-    const activeCourses = courses.filter(c => c.status === 'Active').length;
+    const activeCourses = courses.filter(c => c.status !== 'Archived').length;
 
-    // Top performing course
-    let offeringStats = {};
-    offerings.forEach(o => {
-      offeringStats[o._id] = { course: o.courseId, total: 0, passed: 0 };
+    // Per-course offering stats
+    const offeringStats = {};
+    validOfferings.forEach(o => {
+      offeringStats[o._id.toString()] = {
+        code: o.courseId.code,
+        title: o.courseId.title,
+        level: o.courseId.level,
+        term: `${o.sessionId ? o.sessionId.name : 'N/A'} - ${o.semesterId ? o.semesterId.name : 'N/A'}`,
+        status: o.status,
+        enrolled: 0,
+        total: 0,
+        passed: 0,
+        scoreSum: 0,
+        gpSum: 0
+      };
     });
-    
+
+    enrollments.forEach(e => {
+      const stat = offeringStats[e.courseOfferingId.toString()];
+      if (stat) stat.enrolled++;
+    });
+
     gradedResults.forEach(r => {
-      const enr = enrollments.find(e => e._id.toString() === r.enrollmentId.toString());
-      if (enr && offeringStats[enr.courseOfferingId]) {
-        offeringStats[enr.courseOfferingId].total++;
-        if (r.isPass) offeringStats[enr.courseOfferingId].passed++;
+      const enr = enrollmentMap.get(r.enrollmentId.toString());
+      if (!enr) return;
+      const stat = offeringStats[enr.courseOfferingId.toString()];
+      if (stat) {
+        stat.total++;
+        if (r.isPass) stat.passed++;
+        stat.scoreSum += Number(r.finalScore) || 0;
+        stat.gpSum += Number(r.gradePoint) || 0;
       }
     });
 
-    let topCourse = { code: 'N/A', rate: 0, title: 'No data' };
-    let alerts = [];
+    let topCourse = { code: 'N/A', rate: 0, title: 'No graded data yet' };
+    const alerts = [];
+    const courseStats = Object.values(offeringStats).map(stat => {
+      const rate = stat.total > 0 ? Math.round((stat.passed / stat.total) * 100) : 0;
+      const avgScore = stat.total > 0 ? parseFloat((stat.scoreSum / stat.total).toFixed(1)) : 0;
+      const avgGP = stat.total > 0 ? parseFloat((stat.gpSum / stat.total).toFixed(2)) : 0;
 
-    Object.values(offeringStats).forEach(stat => {
-      if (stat.total > 0) {
-        const rate = Math.round((stat.passed / stat.total) * 100);
-        if (rate > topCourse.rate) {
-          topCourse = { code: stat.course.code, rate, title: stat.course.title };
-        }
-        if (rate < 50) {
-          alerts.push({
-            title: `${stat.course.code} Results`,
-            severity: 'text-danger',
-            message: `${100 - rate}% of students failed this course. Review assessment methods.`
-          });
-        }
+      if (stat.total > 0 && rate >= topCourse.rate) {
+        topCourse = { code: stat.code, rate, title: stat.title };
       }
-    });
-
-    const closedOfferings = offerings.filter(o => o.status === 'Closed');
-    closedOfferings.forEach(o => {
-      const offeringResults = gradedResults.filter(r => {
-        const enr = enrollments.find(e => e._id.toString() === r.enrollmentId.toString());
-        return enr && enr.courseOfferingId.toString() === o._id.toString();
-      });
-      if (offeringResults.length === 0) {
+      if (stat.total > 0 && rate < 50) {
         alerts.push({
-          title: `Missing Grades - ${o.courseId.code}`,
-          severity: 'text-warning',
-          message: `Grades have not been submitted yet. Deadline approaches.`
+          title: `${stat.code} Pass Rate Alert`,
+          severity: 'text-danger',
+          message: `${100 - rate}% of graded students failed (${stat.term}). Review assessment methods.`
         });
       }
-    });
+      if (stat.status === 'Closed' && stat.total === 0 && stat.enrolled > 0) {
+        alerts.push({
+          title: `Missing Grades - ${stat.code}`,
+          severity: 'text-warning',
+          message: `Offering is closed with ${stat.enrolled} enrolled student(s) but no submitted grades.`
+        });
+      }
+
+      return {
+        code: stat.code,
+        title: stat.title,
+        level: stat.level,
+        term: stat.term,
+        status: stat.status,
+        enrolled: stat.enrolled,
+        graded: stat.total,
+        passRate: rate,
+        avgScore,
+        avgGP
+      };
+    }).sort((a, b) => b.graded - a.graded || b.passRate - a.passRate);
+
+    if (pendingDraftCount > 0) {
+      alerts.push({
+        title: `${pendingDraftCount} Unsubmitted Draft Result${pendingDraftCount === 1 ? '' : 's'}`,
+        severity: 'text-warning',
+        message: 'Draft results exist and have not yet been submitted by lecturers for HOD review.'
+      });
+    }
 
     if (alerts.length === 0) {
       alerts.push({
-        title: `All Good`,
+        title: 'All Good',
         severity: 'text-success',
-        message: `No immediate actions required.`
+        message: 'No immediate departmental actions required.'
       });
     }
 
     res.render('hod/analytics', {
+      title: 'Analytics',
+      path: '/hod/analytics',
+      departmentName,
       passRate,
+      averageScore,
+      gradedCount: gradedResults.length,
+      pendingDraftCount,
+      totalStudents,
+      totalEnrollments: enrollments.length,
       activeCourses,
       topCourse,
-      alerts
+      gradeDistribution,
+      courseStats,
+      alerts,
+      semesters,
+      selectedScope,
+      activeSemesterId
     });
   } catch (err) {
     next(err);
