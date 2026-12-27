@@ -132,12 +132,12 @@ exports.getCourses = async (req, res, next) => {
         sessionId: settings.currentAcademicSession,
         semesterId: settings.currentSemester,
         status: 'Published',
-        isDeleted: false
+        isDeleted: { $ne: true }
       }).populate('courseId lecturerId').lean();
 
       availableOfferings = candidateOfferings.filter(o =>
         o.courseId &&
-        !o.courseId.isDeleted &&
+        o.courseId.isDeleted !== true &&
         o.courseId.status !== 'Archived' &&
         o.courseId.departmentId &&
         profile.departmentId &&
