@@ -812,14 +812,64 @@ exports.closeOffering = async (req, res, next) => {
     const CourseOffering = require('../models/CourseOffering');
     const offering = await CourseOffering.findById(req.params.id).populate('courseId');
     
-    if (!offering || offering.courseId.departmentId.toString() !== profile.departmentId.toString()) {
+    if (!offering || !offering.courseId || offering.courseId.departmentId.toString() !== profile.departmentId.toString()) {
       throw new Error('Course offering not found or unauthorized');
+    }
+
+    if (offering.status !== 'Published') {
+      throw new Error(`Only Published offerings can be closed (current status: ${offering.status}).`);
     }
 
     offering.status = 'Closed';
     await offering.save();
 
-    res.redirect('/hod/offerings?success=true');
+    const AuditService = require('../services/AuditService');
+    await AuditService.log('CLOSE_COURSE_OFFERING', 'CourseOffering', offering._id, req.user, { status: 'Published' }, { status: 'Closed' }, req.ip, 'System');
+
+    res.redirect(`/hod/offerings?success=${encodeURIComponent(`${offering.courseId.code} offering closed.`)}`);
+  } catch (err) {
+    res.redirect(`/hod/offerings?error=${encodeURIComponent(err.message)}`);
+  }
+};
+
+exports.reopenOffering = async (req, res, next) => {
+  try {
+    const HodProfile = require('../models/HodProfile');
+    const profile = await HodProfile.findOne({ userId: req.user._id, isDeleted: false });
+    if (!profile) throw new Error('HOD profile not found');
+
+    const CourseOffering = require('../models/CourseOffering');
+    const Semester = require('../models/Semester');
+    const offering = await CourseOffering.findById(req.params.id).populate('courseId');
+
+    if (!offering || !offering.courseId || offering.courseId.departmentId.toString() !== profile.departmentId.toString()) {
+      throw new Error('Course offering not found or unauthorized');
+    }
+
+    if (offering.status !== 'Closed') {
+      throw new Error(`Only Closed offerings can be reopened (current status: ${offering.status}).`);
+    }
+
+    const targetStatus = req.body.targetStatus === 'Draft' ? 'Draft' : 'Published';
+
+    if (targetStatus === 'Published') {
+      if (!offering.lecturerId) {
+        throw new Error('Cannot reopen as Published without an assigned lecturer. Move to Draft first to assign one.');
+      }
+      const semester = await Semester.findById(offering.semesterId).lean();
+      if (!semester || semester.sessionId.toString() !== offering.sessionId.toString()) {
+        throw new Error('Cannot reopen as Published because its semester does not match its academic session.');
+      }
+    }
+
+    offering.status = targetStatus;
+    await offering.save();
+
+    const AuditService = require('../services/AuditService');
+    await AuditService.log('REOPEN_COURSE_OFFERING', 'CourseOffering', offering._id, req.user, { status: 'Closed' }, { status: targetStatus }, req.ip, 'System');
+
+    const label = targetStatus === 'Draft' ? 'moved back to Draft' : 'reopened and published';
+    res.redirect(`/hod/offerings?success=${encodeURIComponent(`${offering.courseId.code} offering ${label}.`)}`);
   } catch (err) {
     res.redirect(`/hod/offerings?error=${encodeURIComponent(err.message)}`);
   }

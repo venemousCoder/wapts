@@ -129,9 +129,21 @@
                             <% } else if (offering.status === 'Published') { %>
                               <li><hr class="dropdown-divider"></li>
                               <li>
-                                <form action="/hod/offerings/<%= offering._id %>/close" method="POST">
-                                  <button type="submit" class="dropdown-item text-danger"><i class="fas fa-lock fa-fw me-2"></i> Close Offering</button>
-                                </form>
+                                <button type="button" class="dropdown-item text-danger" onclick="submitOfferingStatusAction('<%= offering._id %>', 'close')">
+                                  <i class="fas fa-lock fa-fw me-2"></i> Close Offering
+                                </button>
+                              </li>
+                            <% } else if (offering.status === 'Closed') { %>
+                              <li>
+                                <button type="button" class="dropdown-item text-success" onclick="submitOfferingStatusAction('<%= offering._id %>', 'reopen', 'Published')">
+                                  <i class="fas fa-unlock fa-fw me-2"></i> Reopen Offering
+                                </button>
+                              </li>
+                              <li><hr class="dropdown-divider"></li>
+                              <li>
+                                <button type="button" class="dropdown-item text-secondary" onclick="submitOfferingStatusAction('<%= offering._id %>', 'reopen', 'Draft')">
+                                  <i class="fas fa-undo fa-fw me-2"></i> Move to Draft
+                                </button>
                               </li>
                             <% } %>
                           </ul>
@@ -156,6 +168,10 @@
   <form id="singleActionForm" action="/hod/offerings/bulk-action" method="POST" class="d-none">
     <input type="hidden" name="action" id="singleActionType">
     <input type="hidden" name="offeringIds[]" id="singleActionOfferingId">
+  </form>
+
+  <form id="singleOfferingStatusForm" action="" method="POST" class="d-none">
+    <input type="hidden" name="targetStatus" id="singleOfferingTargetStatus">
   </form>
 
   <script>
@@ -183,6 +199,13 @@
       document.getElementById('singleActionType').value = action;
       document.getElementById('singleActionOfferingId').value = offeringId;
       document.getElementById('singleActionForm').submit();
+    }
+
+    function submitOfferingStatusAction(offeringId, action, targetStatus) {
+      const form = document.getElementById('singleOfferingStatusForm');
+      form.action = `/hod/offerings/${offeringId}/${action}`;
+      document.getElementById('singleOfferingTargetStatus').value = targetStatus || '';
+      form.submit();
     }
   </script>
 
