@@ -310,13 +310,94 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--light-bg);
+  flex-shrink: 0;
 }
-.login-card {
-  width: 100%;
-  max-width: 450px;
-  padding: 2.5rem;
-  background: white;
-  border-radius: 1rem;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+
+@media (max-width: 860px) {
+  .auth-shell {
+    grid-template-columns: 1fr;
+    max-width: 480px;
+  }
+  .auth-showcase-pane {
+    display: none;
+  }
+  .auth-form-pane {
+    padding: 2.25rem 1.75rem;
+  }
+}
+
+/* === Profile Hero Layout === */
+.profile-banner {
+  background: linear-gradient(120deg, var(--forest-950) 0%, var(--forest-850) 50%, var(--primary-color) 100%);
+  border-radius: var(--radius-xl);
+  padding: 2rem 2.25rem;
+  color: #ffffff;
+  border: 1px solid rgba(134, 239, 172, 0.2);
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+
+.profile-avatar-tile {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(134, 239, 172, 0.45);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  backdrop-filter: blur(8px);
+}
+
+/* === Quick Action Rows === */
+.action-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.95rem 1.1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--surface-subtle);
+  text-decoration: none;
+  color: var(--dark-bg);
+  transition: all var(--transition-speed) ease;
+}
+
+.action-tile:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary-color);
+  color: var(--forest-950);
+  transform: translateX(3px);
+}
+
+/* === Subtle View Entrance === */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.app-main .row,
+.hero-banner,
+.profile-banner {
+  animation: fadeSlideUp 0.28s ease-out backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-main .row,
+  .hero-banner,
+  .profile-banner {
+    animation: none;
+  }
 }
