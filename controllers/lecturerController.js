@@ -159,7 +159,24 @@ exports.getAssessmentsView = async (req, res, next) => {
       .populate('courseId semesterId').lean();
 
     const AssessmentType = require('../models/AssessmentType');
-    const assessmentTypes = await AssessmentType.find({ isActive: true }).lean();
+    let assessmentTypes = await AssessmentType.find({ isActive: { $ne: false } }).sort({ name: 1 }).lean();
+    if (assessmentTypes.length === 0) {
+      const { DEFAULT_ASSESSMENT_TYPES } = require('../config/assessmentTypes');
+      try {
+        await AssessmentType.insertMany(DEFAULT_ASSESSMENT_TYPES, { ordered: false });
+      } catch (seedErr) {
+        // Ignore duplicate key errors from concurrent requests or pre-existing inactive docs
+        if (seedErr.code !== 11000 && !(seedErr.writeErrors && seedErr.writeErrors.every(e => e.code === 11000))) {
+          throw seedErr;
+        }
+      }
+      // Reactivate any pre-existing default types if they were all marked inactive
+      assessmentTypes = await AssessmentType.find({ isActive: { $ne: false } }).sort({ name: 1 }).lean();
+      if (assessmentTypes.length === 0) {
+        await AssessmentType.updateMany({}, { $set: { isActive: true } });
+        assessmentTypes = await AssessmentType.find({ isActive: { $ne: false } }).sort({ name: 1 }).lean();
+      }
+    }
 
     let selectedOffering = null;
     let enrolledStudents = [];

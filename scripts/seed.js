@@ -100,21 +100,11 @@ const seedDB = async () => {
 
     // Create Assessment Types
     const AssessmentType = require('../models/AssessmentType');
+    const { DEFAULT_ASSESSMENT_TYPES } = require('../config/assessmentTypes');
     const typesCount = await AssessmentType.countDocuments();
     if (typesCount === 0) {
       console.log('Creating Default Assessment Types...');
-      const types = [
-        { name: 'Quiz', defaultWeight: 10 },
-        { name: 'Assignment', defaultWeight: 10 },
-        { name: 'Continuous Assessment', defaultWeight: 20 },
-        { name: 'Midterm', defaultWeight: 20 },
-        { name: 'Practical', defaultWeight: 15 },
-        { name: 'Laboratory', defaultWeight: 15 },
-        { name: 'Presentation', defaultWeight: 10 },
-        { name: 'Project', defaultWeight: 30 },
-        { name: 'Exam', defaultWeight: 60 }
-      ];
-      await AssessmentType.insertMany(types);
+      await AssessmentType.insertMany(DEFAULT_ASSESSMENT_TYPES);
     }
 
     console.log('Seeding Complete!');
