@@ -406,11 +406,19 @@ exports.getCalendar = async (req, res, next) => {
 exports.getGrades = async (req, res, next) => {
   try {
     const GradeScale = require('../models/GradeScale');
-    const Classification = require('../models/Classification');
-    
-    const gradeScales = await GradeScale.find().lean();
-    const classifications = await Classification.find().lean();
-    
+    const DegreeClass = require('../models/DegreeClass');
+    const { DEFAULT_GRADE_SCALE, DEFAULT_DEGREE_CLASS } = require('../config/gradeScale');
+
+    let gradeScales = await GradeScale.find().lean();
+    let classifications = await DegreeClass.find().lean();
+
+    if (!gradeScales.length) {
+      gradeScales = [DEFAULT_GRADE_SCALE];
+    }
+    if (!classifications.length) {
+      classifications = [DEFAULT_DEGREE_CLASS];
+    }
+
     res.render('admin/grades', { gradeScales, classifications, success: req.query.success, error: req.query.error });
   } catch (err) {
     next(err);

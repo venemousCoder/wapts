@@ -38,7 +38,12 @@
                 <div class="accordion-item border-0 mb-2 shadow-sm rounded">
                   <h2 class="accordion-header" id="heading<%= index %>">
                     <button class="accordion-button <%= index === 0 ? '' : 'collapsed' %> rounded" type="button" data-bs-toggle="collapse" data-bs-target="#collapse<%= index %>" aria-expanded="<%= index === 0 ? 'true' : 'false' %>" aria-controls="collapse<%= index %>">
-                      <strong><%= scale.name %></strong>
+                      <div class="d-flex flex-column text-start me-2">
+                        <strong><%= scale.name %></strong>
+                        <small class="text-muted fw-normal">
+                          <%= scale.institution || 'N/A' %> &middot; <%= scale.country || 'N/A' %> &middot; Scale Max: <%= (scale.scaleMax ?? 5.0).toFixed(1) %>
+                        </small>
+                      </div>
                     </button>
                   </h2>
                   <div id="collapse<%= index %>" class="accordion-collapse collapse <%= index === 0 ? 'show' : '' %>" aria-labelledby="heading<%= index %>" data-bs-parent="#gradeScalesAccordion">
@@ -51,15 +56,17 @@
                               <th>Min Score</th>
                               <th>Max Score</th>
                               <th>Points</th>
+                              <th>Remark</th>
                             </tr>
                           </thead>
                           <tbody>
                             <% (scale.grades || []).forEach(grade => { %>
                               <tr>
                                 <td class="fw-bold text-<%= grade.letterGrade === 'F' ? 'danger' : 'success' %>"><%= grade.letterGrade %></td>
-                                <td><%= grade.minScore %></td>
-                                <td><%= grade.maxScore %></td>
-                                <td><%= grade.gradePoint %></td>
+                                <td class="tabular-nums"><%= grade.minScore %></td>
+                                <td class="tabular-nums"><%= grade.maxScore %></td>
+                                <td class="tabular-nums fw-semibold"><%= grade.gradePoint %></td>
+                                <td class="text-muted small"><%= grade.description || '—' %></td>
                               </tr>
                             <% }) %>
                           </tbody>
@@ -93,7 +100,12 @@
                 <div class="accordion-item border-0 mb-2 shadow-sm rounded">
                   <h2 class="accordion-header" id="cHeading<%= index %>">
                     <button class="accordion-button <%= index === 0 ? '' : 'collapsed' %> rounded" type="button" data-bs-toggle="collapse" data-bs-target="#cCollapse<%= index %>" aria-expanded="<%= index === 0 ? 'true' : 'false' %>" aria-controls="cCollapse<%= index %>">
-                      <strong><%= scheme.name %></strong>
+                      <div class="d-flex flex-column text-start me-2">
+                        <strong><%= scheme.name %></strong>
+                        <small class="text-muted fw-normal">
+                          <%= scheme.institution || 'N/A' %> &middot; <%= scheme.country || 'N/A' %> &middot; Scale Max: <%= (scheme.scaleMax ?? 5.0).toFixed(1) %>
+                        </small>
+                      </div>
                     </button>
                   </h2>
                   <div id="cCollapse<%= index %>" class="accordion-collapse collapse <%= index === 0 ? 'show' : '' %>" aria-labelledby="cHeading<%= index %>" data-bs-parent="#classificationsAccordion">
@@ -110,9 +122,9 @@
                           <tbody>
                             <% (scheme.classes || []).forEach(cls => { %>
                               <tr>
-                                <td class="fw-bold text-primary"><%= cls.className %></td>
-                                <td><%= cls.minCGPA %></td>
-                                <td><%= cls.maxCGPA %></td>
+                                <td class="fw-bold text-<%= cls.className === 'Fail' ? 'danger' : 'primary' %>"><%= cls.className %></td>
+                                <td class="tabular-nums"><%= Number(cls.minCGPA).toFixed(2) %></td>
+                                <td class="tabular-nums"><%= Number(cls.maxCGPA).toFixed(2) %></td>
                               </tr>
                             <% }) %>
                           </tbody>
