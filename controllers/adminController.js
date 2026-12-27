@@ -75,10 +75,15 @@ exports.putSettings = async (req, res, next) => {
     if (!updateData.currentSemester) updateData.currentSemester = null;
     if (!updateData.activeGradeScale) updateData.activeGradeScale = null;
 
-    if (updateData.currentSemester && updateData.currentAcademicSession) {
+    if (updateData.currentSemester) {
       const Semester = require('../models/Semester');
       const semester = await Semester.findById(updateData.currentSemester);
-      if (!semester || semester.sessionId.toString() !== updateData.currentAcademicSession.toString()) {
+      if (!semester) {
+        throw new Error('Selected Semester was not found.');
+      }
+      if (!updateData.currentAcademicSession) {
+        updateData.currentAcademicSession = semester.sessionId;
+      } else if (semester.sessionId.toString() !== updateData.currentAcademicSession.toString()) {
         throw new Error('Selected Semester does not belong to the selected Academic Session.');
       }
     }
@@ -446,21 +451,36 @@ exports.createSession = async (req, res, next) => {
 
 exports.createSemester = async (req, res, next) => {
   try {
+    const AcademicSession = require('../models/AcademicSession');
     const Semester = require('../models/Semester');
     const { sessionId, name, isActive } = req.body;
+    const trimmedName = (name || '').trim();
+    if (!trimmedName) throw new Error('Semester name is required.');
+
+    const session = await AcademicSession.findById(sessionId).lean();
+    if (!session) throw new Error('Selected academic session was not found.');
+
+    const duplicate = await Semester.findOne({
+      sessionId,
+      name: { $regex: new RegExp(`^${trimmedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+    }).lean();
+    if (duplicate) {
+      throw new Error(`Semester "${trimmedName}" already exists in session ${session.name}.`);
+    }
+
     const semester = new Semester({ 
       sessionId, 
-      name, 
+      name: trimmedName, 
       isActive: isActive === 'true' || isActive === 'on' 
     });
     await semester.save();
     
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    if (req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1)) {
       return ResponseHandler.success(res, semester, 'Semester created successfully');
     }
     res.redirect('/admin/calendar?success=true');
   } catch (err) {
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    if (req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1)) {
       return next(err);
     }
     res.redirect(`/admin/calendar?error=${encodeURIComponent(err.message)}`);
@@ -486,13 +506,29 @@ exports.updateSession = async (req, res, next) => {
 
 exports.updateSemester = async (req, res, next) => {
   try {
+    const AcademicSession = require('../models/AcademicSession');
     const Semester = require('../models/Semester');
     const { sessionId, name, isActive } = req.body;
+    const trimmedName = (name || '').trim();
+    if (!trimmedName) throw new Error('Semester name is required.');
+
     const semester = await Semester.findById(req.params.id);
     if (!semester) throw new Error('Semester not found');
+
+    const session = await AcademicSession.findById(sessionId).lean();
+    if (!session) throw new Error('Selected academic session was not found.');
+
+    const duplicate = await Semester.findOne({
+      _id: { $ne: semester._id },
+      sessionId,
+      name: { $regex: new RegExp(`^${trimmedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+    }).lean();
+    if (duplicate) {
+      throw new Error(`Semester "${trimmedName}" already exists in session ${session.name}.`);
+    }
     
     semester.sessionId = sessionId;
-    semester.name = name;
+    semester.name = trimmedName;
     semester.isActive = isActive === 'true' || isActive === 'on';
     
     await semester.save();

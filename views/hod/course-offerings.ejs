@@ -14,7 +14,7 @@
 
     <% if (typeof success !== 'undefined' && success) { %>
       <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="fas fa-check-circle me-2"></i> Action completed successfully.
+        <i class="fas fa-check-circle me-2"></i> <%= success === 'true' ? 'Action completed successfully.' : success %>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
       </div>
     <% } %>
@@ -64,12 +64,19 @@
                         <% } %>
                       </td>
                       <td>
-                        <div class="fw-bold text-primary"><%= offering.courseId.code %></div>
-                        <div class="small text-muted"><%= offering.courseId.title %></div>
+                        <div class="fw-bold text-primary"><%= offering.courseId ? offering.courseId.code : 'Unknown' %></div>
+                        <div class="small text-muted"><%= offering.courseId ? offering.courseId.title : 'Deleted course' %></div>
                       </td>
                       <td>
-                        <div><%= offering.sessionId.name %></div>
-                        <div class="small text-muted"><%= offering.semesterId.name %></div>
+                        <div><%= offering.sessionId ? offering.sessionId.name : 'Unknown Session' %></div>
+                        <div class="small text-muted">
+                          <%= offering.semesterId ? offering.semesterId.name : 'Unknown Semester' %>
+                          <% if (offering.semesterId && offering.semesterId.sessionId && offering.sessionId && offering.semesterId.sessionId._id.toString() !== offering.sessionId._id.toString()) { %>
+                            <span class="badge bg-danger bg-opacity-10 text-danger ms-1" title="Semester belongs to <%= offering.semesterId.sessionId.name %>">
+                              Mismatch: <%= offering.semesterId.sessionId.name %>
+                            </span>
+                          <% } %>
+                        </div>
                       </td>
                       <td>
                         <% if (offering.lecturerId) { %>
@@ -311,12 +318,20 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
   <!-- Create Offering Modal -->
+  <%
+    const activeSessionId = typeof activeSettings !== 'undefined' && activeSettings && activeSettings.currentAcademicSession
+      ? (activeSettings.currentAcademicSession._id || activeSettings.currentAcademicSession).toString()
+      : '';
+    const activeSemesterId = typeof activeSettings !== 'undefined' && activeSettings && activeSettings.currentSemester
+      ? (activeSettings.currentSemester._id || activeSettings.currentSemester).toString()
+      : '';
+  %>
   <div class="modal fade" id="createOfferingModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-      <form action="/hod/offerings" method="POST">
-        <div class="modal-content border-0 shadow">
-          <div class="modal-header border-0 pb-0">
-            <h5 class="modal-title fw-bold">New Course Offering</h5>
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form action="/hod/offerings" method="POST" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }">
+          <div class="modal-header border-bottom">
+            <h5 class="modal-title fw-bold mb-0">New Course Offering</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
@@ -326,7 +341,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <option value="" disabled selected>Select Course...</option>
                 <% if (typeof courses !== 'undefined' && courses) { %>
                   <% courses.forEach(course => { %>
-                    <option value="<%= course._id %>"><%= course.code %> - <%= course.title %></option>
+                    <option value="<%= course._id %>"><%= course.code %> - <%= course.title %> (<%= course.level %>L)</option>
                   <% }) %>
                 <% } %>
               </select>
@@ -334,26 +349,39 @@ document.addEventListener('DOMContentLoaded', function() {
             <div class="row">
               <div class="col-md-6 mb-3">
                 <label class="form-label small fw-bold">Academic Session</label>
-                <select name="sessionId" class="form-select" required>
-                  <option value="" disabled selected>Select Session...</option>
+                <select name="sessionId" id="offeringSessionSelect" class="form-select" required>
+                  <option value="" disabled <%= !activeSessionId ? 'selected' : '' %>>Select Session...</option>
                   <% if (typeof sessions !== 'undefined' && sessions) { %>
                     <% sessions.forEach(session => { %>
-                      <option value="<%= session._id %>"><%= session.name %></option>
+                      <% const isActiveSess = activeSessionId && session._id.toString() === activeSessionId; %>
+                      <option value="<%= session._id %>" <%= isActiveSess ? 'selected' : '' %>>
+                        <%= session.name %><%= isActiveSess ? ' (Active)' : '' %>
+                      </option>
                     <% }) %>
                   <% } %>
                 </select>
               </div>
               <div class="col-md-6 mb-3">
                 <label class="form-label small fw-bold">Semester</label>
-                <select name="semesterId" class="form-select" required>
-                  <option value="" disabled selected>Select Semester...</option>
+                <select name="semesterId" id="offeringSemesterSelect" class="form-select" required>
+                  <option value="" disabled <%= !activeSemesterId ? 'selected' : '' %>>Select Semester...</option>
                   <% if (typeof semesters !== 'undefined' && semesters) { %>
                     <% semesters.forEach(semester => { %>
-                      <option value="<%= semester._id %>"><%= semester.name %></option>
+                      <%
+                        const semSessionId = semester.sessionId && semester.sessionId._id ? semester.sessionId._id.toString() : (semester.sessionId ? semester.sessionId.toString() : '');
+                        const semSessionName = semester.sessionId && semester.sessionId.name ? semester.sessionId.name : '';
+                        const isActiveSem = activeSemesterId && semester._id.toString() === activeSemesterId;
+                      %>
+                      <option value="<%= semester._id %>" data-session="<%= semSessionId %>" <%= isActiveSem ? 'selected' : '' %>>
+                        <%= semester.name %><%= semSessionName ? ' (' + semSessionName + ')' : '' %><%= isActiveSem ? ' - Active' : '' %>
+                      </option>
                     <% }) %>
                   <% } %>
                 </select>
               </div>
+            </div>
+            <div id="noSemestersForSessionWarning" class="alert alert-warning py-2 small d-none" role="alert">
+              <i class="fas fa-exclamation-triangle me-1"></i> No semesters exist for the selected academic session yet. Ask an Admin to create one in Academic Calendar.
             </div>
             <div class="mb-3">
               <label class="form-label small fw-bold">Student Capacity</label>
@@ -361,12 +389,56 @@ document.addEventListener('DOMContentLoaded', function() {
               <div class="form-text">Maximum number of students that can register for this offering.</div>
             </div>
           </div>
-          <div class="modal-footer border-0 pt-0">
+          <div class="modal-footer border-top">
             <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary px-4" onclick="this.disabled=true; this.innerHTML='Creating...'; this.form.submit();">Create</button>
+            <button type="submit" class="btn btn-primary px-4">Create</button>
           </div>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const sessionSelect = document.getElementById('offeringSessionSelect');
+  const semesterSelect = document.getElementById('offeringSemesterSelect');
+  const warning = document.getElementById('noSemestersForSessionWarning');
+
+  if (!sessionSelect || !semesterSelect) return;
+
+  const filterOfferingSemesters = () => {
+    const selectedSessionId = sessionSelect.value;
+    let visibleCount = 0;
+    let selectedStillValid = false;
+
+    Array.from(semesterSelect.options).forEach(opt => {
+      if (!opt.value) {
+        opt.hidden = false;
+        opt.disabled = true;
+        return;
+      }
+
+      const matches = !selectedSessionId || opt.dataset.session === selectedSessionId;
+      opt.hidden = !matches;
+      opt.disabled = !matches;
+
+      if (matches) {
+        visibleCount++;
+        if (opt.selected) selectedStillValid = true;
+      }
+    });
+
+    if (!selectedStillValid) {
+      semesterSelect.value = '';
+    }
+
+    if (warning) {
+      warning.classList.toggle('d-none', !(selectedSessionId && visibleCount === 0));
+    }
+  };
+
+  sessionSelect.addEventListener('change', filterOfferingSemesters);
+  filterOfferingSemesters();
+});
+</script>
 

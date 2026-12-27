@@ -7,20 +7,20 @@ const eventBus = require('../utils/eventBus');
 
 class ResultService {
   async calculateFinalScore(enrollmentId, studentId, courseOfferingId) {
-    const assessments = await Assessment.find({ courseOfferingId });
+    const assessments = await Assessment.find({ courseOfferingId, status: 'Published' });
     let finalScore = 0;
 
     for (const assessment of assessments) {
+      if (!assessment.maximumMarks || assessment.maximumMarks <= 0) continue;
       const studentAss = await StudentAssessment.findOne({ assessmentId: assessment._id, studentId });
       if (studentAss) {
-        // Assume score is out of maximumMarks and needs to be scaled to weight
-        const score = studentAss.score || 0;
+        const score = Number(studentAss.score) || 0;
         const scaledScore = (score / assessment.maximumMarks) * assessment.weight;
         finalScore += scaledScore || 0;
       }
     }
-    
-    return Math.round(finalScore);
+
+    return Math.min(100, Math.max(0, Math.round(finalScore)));
   }
 
   async saveDraft(enrollmentId, studentId, courseOfferingId) {

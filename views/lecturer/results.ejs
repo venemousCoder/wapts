@@ -28,7 +28,8 @@
             <option value="" disabled <%= !selectedOffering ? 'selected' : '' %>>Choose a course...</option>
             <% assignedOfferings.forEach(offering => { %>
               <option value="<%= offering._id %>" <%= selectedOffering && selectedOffering._id.toString() === offering._id.toString() ? 'selected' : '' %>>
-                <%= offering.courseId.code %> - <%= offering.courseId.title %> (<%= offering.semesterId.name %>)
+                <% const resSess = offering.sessionId ? offering.sessionId.name : (offering.semesterId && offering.semesterId.sessionId ? offering.semesterId.sessionId.name : ''); %>
+                <%= offering.courseId.code %> - <%= offering.courseId.title %> (<%= resSess ? resSess + ' - ' : '' %><%= offering.semesterId ? offering.semesterId.name : 'N/A' %>)
               </option>
             <% }) %>
           </select>

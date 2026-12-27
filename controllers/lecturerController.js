@@ -14,8 +14,9 @@ exports.getDashboard = async (req, res, next) => {
     const profile = await LecturerProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) return ResponseHandler.error(res, 'Lecturer profile not found', 404);
 
-    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: false })
-      .populate('courseId semesterId')
+    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: { $ne: true } })
+      .populate('courseId sessionId')
+      .populate({ path: 'semesterId', populate: { path: 'sessionId' } })
       .lean();
     
     const offeringIds = assignedOfferings.map(o => o._id);
@@ -49,9 +50,10 @@ exports.getCoursesView = async (req, res, next) => {
     const profile = await LecturerProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) return ResponseHandler.error(res, 'Lecturer profile not found', 404);
 
-    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: false })
+    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: { $ne: true } })
       .populate({ path: 'courseId', populate: { path: 'departmentId' } })
-      .populate('semesterId')
+      .populate('sessionId')
+      .populate({ path: 'semesterId', populate: { path: 'sessionId' } })
       .lean();
 
     res.render('lecturer/courses', { assignedOfferings, profile, success: req.query.success, error: req.query.error });
@@ -67,8 +69,9 @@ exports.getAttendanceView = async (req, res, next) => {
     const { courseOfferingId } = req.query;
 
     // Fetch assigned course offerings
-    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: false })
-      .populate('courseId semesterId')
+    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: { $ne: true } })
+      .populate('courseId sessionId')
+      .populate({ path: 'semesterId', populate: { path: 'sessionId' } })
       .lean();
 
     let enrolledStudents = [];
@@ -155,8 +158,9 @@ exports.getAssessmentsView = async (req, res, next) => {
 
     const { courseOfferingId } = req.query;
 
-    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: false })
-      .populate('courseId semesterId').lean();
+    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: { $ne: true } })
+      .populate('courseId sessionId')
+      .populate({ path: 'semesterId', populate: { path: 'sessionId' } }).lean();
 
     const AssessmentType = require('../models/AssessmentType');
     let assessmentTypes = await AssessmentType.find({ isActive: { $ne: false } }).sort({ name: 1 }).lean();
@@ -188,9 +192,14 @@ exports.getAssessmentsView = async (req, res, next) => {
       if (selectedOffering) {
         const enrollments = await Enrollment.find({ courseOfferingId, status: 'Enrolled' })
           .populate({ path: 'studentId', populate: { path: 'userId' } }).lean();
-        enrolledStudents = enrollments.map(e => e.studentId);
+        enrolledStudents = enrollments
+          .map(e => e.studentId)
+          .filter(s => s && s.userId && !s.isDeleted);
 
-        assessments = await Assessment.find({ courseOfferingId }).populate('assessmentTypeId').lean();
+        assessments = await Assessment.find({ courseOfferingId })
+          .populate('assessmentTypeId')
+          .sort({ createdAt: 1 })
+          .lean();
         const assessmentIds = assessments.map(a => a._id);
         
         const StudentAssessment = require('../models/StudentAssessment');
@@ -221,40 +230,60 @@ exports.createAssessment = async (req, res, next) => {
     const { courseOfferingId, title, assessmentTypeId, weight, maximumMarks, description, status, dueDate } = req.body;
     
     const offering = await CourseOffering.findById(courseOfferingId);
-    if (!offering || offering.lecturerId.toString() !== profile._id.toString()) {
+    if (!offering || !offering.lecturerId || offering.lecturerId.toString() !== profile._id.toString()) {
       return res.redirect(`/lecturer/assessments?error=Unauthorized`);
     }
 
-    const trimmedTitle = title.trim();
+    const AssessmentType = require('../models/AssessmentType');
+    const assessmentType = await AssessmentType.findOne({ _id: assessmentTypeId, isActive: { $ne: false } }).lean();
+    if (!assessmentType) {
+      throw new Error('Selected assessment type is invalid or inactive.');
+    }
+
+    const trimmedTitle = (title || '').trim();
+    if (!trimmedTitle) {
+      throw new Error('Assessment title is required.');
+    }
 
     // Validate Maximum Marks
-    if (maximumMarks <= 0) {
+    const numMaxMarks = parseFloat(maximumMarks);
+    if (Number.isNaN(numMaxMarks) || numMaxMarks <= 0) {
       throw new Error('Maximum Marks must be greater than zero.');
     }
 
-    // Validate Title Uniqueness
+    // Validate Title Uniqueness (escape regex special characters)
+    const escapedTitle = trimmedTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const existingSameTitle = await Assessment.findOne({ 
       courseOfferingId, 
-      title: { $regex: new RegExp(`^${trimmedTitle}$`, 'i') } 
+      title: { $regex: new RegExp(`^${escapedTitle}$`, 'i') } 
     });
     if (existingSameTitle) {
       throw new Error('An assessment with this title already exists for this course.');
     }
 
     // Validate Due Date
+    let parsedDueDate = undefined;
     if (dueDate) {
-      const parsedDate = new Date(dueDate);
-      if (parsedDate < new Date().setHours(0,0,0,0)) {
+      parsedDueDate = new Date(dueDate);
+      if (Number.isNaN(parsedDueDate.getTime())) {
+        throw new Error('Please provide a valid due date.');
+      }
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (parsedDueDate < today) {
         throw new Error('Due date cannot be in the past.');
       }
     }
 
     // Validate Weight
     const existingAssessments = await Assessment.find({ courseOfferingId });
-    const currentTotalWeight = existingAssessments.reduce((sum, a) => sum + a.weight, 0);
+    const currentTotalWeight = existingAssessments.reduce((sum, a) => sum + (Number(a.weight) || 0), 0);
     const numWeight = parseFloat(weight);
+    if (Number.isNaN(numWeight) || numWeight <= 0) {
+      throw new Error('Assessment weight must be greater than zero.');
+    }
     if (currentTotalWeight + numWeight > 100) {
-      throw new Error('Assessment weight exceeds the remaining allowable weight.');
+      throw new Error(`Assessment weight exceeds the remaining allowable weight (${100 - currentTotalWeight}%).`);
     }
 
     const assessmentStatus = status === 'Published' ? 'Published' : 'Draft';
@@ -264,10 +293,10 @@ exports.createAssessment = async (req, res, next) => {
       title: trimmedTitle,
       assessmentTypeId,
       weight: numWeight,
-      maximumMarks,
+      maximumMarks: numMaxMarks,
       description,
       status: assessmentStatus,
-      dueDate,
+      dueDate: parsedDueDate,
       createdBy: req.user._id
     });
     await assessment.save();
@@ -286,7 +315,7 @@ exports.publishAssessment = async (req, res, next) => {
     if (!profile) return ResponseHandler.error(res, 'Lecturer profile not found', 404);
 
     const assessment = await Assessment.findById(req.params.id).populate('courseOfferingId');
-    if (!assessment || assessment.courseOfferingId.lecturerId.toString() !== profile._id.toString()) {
+    if (!assessment || !assessment.courseOfferingId || !assessment.courseOfferingId.lecturerId || assessment.courseOfferingId.lecturerId.toString() !== profile._id.toString()) {
       return res.redirect(`/lecturer/assessments?error=Unauthorized`);
     }
 
@@ -310,26 +339,40 @@ exports.postBulkAssessmentAction = async (req, res, next) => {
     const profile = await LecturerProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) throw new Error('Lecturer profile not found');
 
+    const ids = Array.isArray(assessmentIds) ? assessmentIds : [assessmentIds];
     let successCount = 0;
     let courseOfferingId = null;
+    const errors = [];
 
-    for (const assessmentId of assessmentIds) {
+    for (const assessmentId of ids) {
       try {
         const assessment = await Assessment.findById(assessmentId).populate('courseOfferingId');
-        if (assessment && assessment.courseOfferingId.lecturerId.toString() === profile._id.toString()) {
-          courseOfferingId = assessment.courseOfferingId._id;
-          if (assessment.status === 'Draft' && action === 'publish') {
-            assessment.status = 'Published';
-            await assessment.save();
-            successCount++;
-          }
+        if (!assessment || !assessment.courseOfferingId || !assessment.courseOfferingId.lecturerId || assessment.courseOfferingId.lecturerId.toString() !== profile._id.toString()) {
+          throw new Error('Assessment not found or unauthorized.');
         }
+        courseOfferingId = assessment.courseOfferingId._id;
+        if (action !== 'publish') {
+          throw new Error(`Unsupported action: ${action}`);
+        }
+        if (assessment.status !== 'Draft') {
+          throw new Error(`${assessment.title} is already ${assessment.status}.`);
+        }
+        assessment.status = 'Published';
+        await assessment.save();
+        successCount++;
       } catch (err) {
         console.error(`Failed to ${action} assessment ${assessmentId}:`, err);
+        errors.push(err.message);
       }
     }
 
-    const redirectUrl = courseOfferingId ? `/lecturer/assessments?courseOfferingId=${courseOfferingId}&success=${successCount}+assessments+successfully+${action}ed` : `/lecturer/assessments?success=${successCount}+assessments+successfully+${action}ed`;
+    const base = courseOfferingId ? `/lecturer/assessments?courseOfferingId=${courseOfferingId}&` : '/lecturer/assessments?';
+    if (successCount === 0) {
+      return res.redirect(`${base}error=${encodeURIComponent(errors[0] || 'No draft assessments were published.')}`);
+    }
+
+    const successMsg = `${successCount} ${successCount === 1 ? 'assessment' : 'assessments'} successfully published.`;
+    const redirectUrl = `${base}success=${encodeURIComponent(successMsg)}${errors.length > 0 ? `&error=${encodeURIComponent(`${errors.length} failed: ${errors[0]}`)}` : ''}`;
     res.redirect(redirectUrl);
   } catch (err) {
     res.redirect(`/lecturer/assessments?error=${encodeURIComponent(err.message)}`);
@@ -339,7 +382,7 @@ exports.postBulkAssessmentAction = async (req, res, next) => {
 exports.postAssessmentScores = async (req, res, next) => {
   try {
     const { assessmentId, scoresData } = req.body;
-    // scoresData is array of { studentId, score }
+    const wantsJson = req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1);
     
     const lecturerProfile = await LecturerProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!lecturerProfile) return ResponseHandler.error(res, 'Lecturer profile not found', 404);
@@ -348,18 +391,19 @@ exports.postAssessmentScores = async (req, res, next) => {
     if (!assessment) return ResponseHandler.error(res, 'Assessment not found', 404);
 
     const offering = await CourseOffering.findById(assessment.courseOfferingId);
-    if (!offering || offering.lecturerId.toString() !== lecturerProfile._id.toString()) {
+    if (!offering || !offering.lecturerId || offering.lecturerId.toString() !== lecturerProfile._id.toString()) {
       return ResponseHandler.error(res, 'Unauthorized or offering not found', 403);
     }
     
     const records = await AssessmentService.recordScores(assessmentId, scoresData);
     
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    if (wantsJson) {
       return ResponseHandler.success(res, records, 'Scores recorded successfully');
     }
-    res.redirect(`/lecturer/assessments?courseOfferingId=${assessment.courseOfferingId}&success=true`);
+    res.redirect(`/lecturer/assessments?courseOfferingId=${assessment.courseOfferingId}&success=${encodeURIComponent(`Saved ${records.length} score${records.length === 1 ? '' : 's'} for ${assessment.title}.`)}`);
   } catch (err) {
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    const wantsJson = req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1);
+    if (wantsJson) {
       return next(err);
     }
     const offeringParam = req.body.courseOfferingId ? `?courseOfferingId=${req.body.courseOfferingId}&` : '?';
@@ -374,8 +418,9 @@ exports.getResultsView = async (req, res, next) => {
 
     const { courseOfferingId } = req.query;
 
-    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: false })
-      .populate('courseId semesterId').lean();
+    const assignedOfferings = await CourseOffering.find({ lecturerId: profile._id, status: { $in: ['Draft', 'Published'] }, isDeleted: { $ne: true } })
+      .populate('courseId sessionId')
+      .populate({ path: 'semesterId', populate: { path: 'sessionId' } }).lean();
 
     let selectedOffering = null;
     let enrolledStudents = [];
