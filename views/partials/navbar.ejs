@@ -19,14 +19,18 @@
 
     <!-- Center: Command Search -->
     <div class="d-none d-lg-flex justify-content-center flex-grow-1 px-4">
-      <div class="topbar-search">
+      <form action="/search" method="GET" class="topbar-search" id="globalSearchForm" autocomplete="off">
         <i class="fas fa-search"></i>
-        <input type="text" placeholder="Search courses, records, people..." aria-label="Search">
-      </div>
+        <input type="text" name="q" id="globalSearchInput" value="<%= typeof query !== 'undefined' ? query : '' %>" placeholder="Search courses, records, people... (Ctrl+K)" aria-label="Search">
+        <div class="search-dropdown d-none" id="globalSearchDropdown"></div>
+      </form>
     </div>
 
     <!-- Right: Notifications + User Menu -->
     <div class="d-flex align-items-center gap-2 gap-sm-3">
+      <a href="/search" class="topbar-icon-btn d-lg-none" aria-label="Search">
+        <i class="fas fa-search"></i>
+      </a>
       <a href="#" class="topbar-icon-btn" aria-label="Notifications">
         <i class="fas fa-bell"></i>
         <span class="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-dark rounded-circle">

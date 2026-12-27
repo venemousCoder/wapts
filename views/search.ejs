@@ -1,0 +1,69 @@
+<section class="hero-banner">
+  <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+    <div>
+      <div class="hero-eyebrow">
+        <span class="pulse-dot"></span> Command Search
+      </div>
+      <h1 class="hero-title">Search Results</h1>
+      <p class="hero-subtitle">
+        <% if (query) { %>
+          Showing <strong class="text-white"><%= totalResults %></strong> <%= totalResults === 1 ? 'match' : 'matches' %> for &ldquo;<%= query %>&rdquo;.
+        <% } else { %>
+          Enter a keyword to search courses, people, and records available to your role.
+        <% } %>
+      </p>
+    </div>
+    <form action="/search" method="GET" class="d-flex gap-2" style="min-width: 280px; max-width: 420px; width: 100%;">
+      <input type="text" name="q" class="form-control bg-white" placeholder="Search..." value="<%= query %>" autofocus>
+      <button type="submit" class="btn btn-hero px-3">
+        <i class="fas fa-search"></i>
+      </button>
+    </form>
+  </div>
+</section>
+
+<% if (groups && groups.length > 0) { %>
+  <div class="row g-4">
+    <% groups.forEach(group => { %>
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0">
+              <i class="fas <%= group.icon %> text-primary me-2"></i> <%= group.category %>
+            </h5>
+            <span class="badge bg-primary bg-opacity-10 text-primary"><%= group.items.length %></span>
+          </div>
+          <div class="card-body p-3">
+            <div class="d-grid gap-2">
+              <% group.items.forEach(item => { %>
+                <a href="<%= item.url %>" class="action-tile">
+                  <div class="icon-circle bg-primary bg-opacity-10 text-primary" style="width: 38px; height: 38px; font-size: 0.9rem;">
+                    <i class="fas <%= group.icon %>"></i>
+                  </div>
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="fw-bold text-dark text-truncate"><%= item.title %></div>
+                    <div class="small text-muted text-truncate"><%= item.subtitle %></div>
+                  </div>
+                  <% if (item.badge) { %>
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary"><%= item.badge %></span>
+                  <% } %>
+                  <i class="fas fa-arrow-right text-muted small ms-1"></i>
+                </a>
+              <% }) %>
+            </div>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+<% } else if (query) { %>
+  <div class="card">
+    <div class="card-body">
+      <div class="empty-state">
+        <i class="fas fa-search"></i>
+        <h4>No matching records</h4>
+        <p class="mb-0">We couldn't find anything matching &ldquo;<%= query %>&rdquo; within your account permissions.</p>
+      </div>
+    </div>
+  </div>
+<% } %>

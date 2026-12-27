@@ -349,11 +349,37 @@ exports.getResults = async (req, res, next) => {
 exports.getTranscript = async (req, res, next) => {
   try {
     const data = await ReportService.generateTranscriptData(req.user._id);
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    if (req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1)) {
       return ResponseHandler.success(res, data);
     }
-    res.render('student/transcript', { data });
+    res.render('student/transcript', { data, error: req.query.error });
   } catch (err) {
     next(err);
+  }
+};
+
+exports.downloadTranscript = async (req, res, next) => {
+  try {
+    const { generateTranscriptPDF, generateTranscriptCSV } = require('../utils/pdfGenerator');
+    const data = await ReportService.generateTranscriptData(req.user._id);
+
+    const regNo = (data.student && data.student.userId && data.student.userId.loginIdentifier) || 'student';
+    const safeFileBase = `transcript_${String(regNo).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    const format = String(req.query.format || 'pdf').toLowerCase();
+
+    if (format === 'csv') {
+      const csvContent = generateTranscriptCSV(data);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFileBase}.csv"`);
+      return res.status(200).send(csvContent);
+    }
+
+    const pdfBuffer = generateTranscriptPDF(data);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFileBase}.pdf"`);
+    res.setHeader('Content-Length', pdfBuffer.length);
+    return res.status(200).end(pdfBuffer);
+  } catch (err) {
+    res.redirect(`/student/transcript?error=${encodeURIComponent(err.message)}`);
   }
 };

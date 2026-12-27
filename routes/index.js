@@ -13,5 +13,6 @@ router.use('/student', require('./student'));
 router.use('/import', require('./import'));
 router.use('/onboarding', require('./public'));
 router.use('/profile', require('./profile'));
+router.use('/search', require('./search'));
 
 module.exports = router;
