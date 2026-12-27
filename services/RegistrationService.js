@@ -127,9 +127,14 @@ class RegistrationService {
   }
 
   /**
-   * Apply recommended registration to a single student
+   * Fetch published recommended course offerings for a level/department in the active session & semester
    */
-  static async applyRecommendedRegistration(studentId, level, departmentId, sessionId, semesterId, coordinatorId) {
+  static async getRecommendedOfferings(level, departmentId, sessionId, semesterId) {
+    const parsedLevel = parseInt(level, 10);
+    if (Number.isNaN(parsedLevel)) {
+      throw new Error('A valid cohort level is required');
+    }
+
     if (!sessionId || !semesterId || !departmentId) {
       throw new Error('Academic session, semester, and department are required for course registration');
     }
@@ -137,17 +142,29 @@ class RegistrationService {
     const recommendedOfferings = await CourseOffering.find({
       sessionId,
       semesterId,
-      status: 'Published'
+      status: 'Published',
+      isDeleted: false
     }).populate('courseId');
 
-    const validOfferings = recommendedOfferings.filter(off =>
+    return recommendedOfferings.filter(off =>
       off.courseId &&
+      !off.courseId.isDeleted &&
+      off.courseId.status !== 'Archived' &&
       off.courseId.departmentId &&
-      off.courseId.level === parseInt(level) &&
+      Number(off.courseId.level) === parsedLevel &&
       off.courseId.departmentId.toString() === departmentId.toString()
     );
+  }
+
+  /**
+   * Apply recommended registration to a single student
+   */
+  static async applyRecommendedRegistration(studentId, level, departmentId, sessionId, semesterId, coordinatorId, preloadedOfferings = null) {
+    const validOfferings = preloadedOfferings
+      || await this.getRecommendedOfferings(level, departmentId, sessionId, semesterId);
 
     const successfulRegistrations = [];
+    const alreadyEnrolled = [];
     const errors = [];
 
     for (const offering of validOfferings) {
@@ -155,38 +172,96 @@ class RegistrationService {
         await this.registerStudent(studentId, offering._id, coordinatorId);
         successfulRegistrations.push(offering.courseId.code);
       } catch (err) {
-        errors.push(`${offering.courseId.code}: ${err.message}`);
+        if (err.message === 'Student is already registered for this course offering') {
+          alreadyEnrolled.push(offering.courseId.code);
+        } else {
+          errors.push(`${offering.courseId.code}: ${err.message}`);
+        }
       }
     }
 
-    return { successfulRegistrations, errors };
+    return { successfulRegistrations, alreadyEnrolled, errors };
   }
 
   /**
    * Apply recommended registration to an entire cohort
    */
   static async applyCohortRegistration(level, departmentId, sessionId, semesterId, coordinatorId) {
-    const students = await StudentProfile.find({
-      level: parseInt(level),
+    const parsedLevel = parseInt(level, 10);
+    if (Number.isNaN(parsedLevel)) {
+      throw new Error('A valid cohort level is required');
+    }
+
+    if (!departmentId || !sessionId || !semesterId) {
+      throw new Error('Academic session, semester, and department are required for cohort registration');
+    }
+
+    const validOfferings = await this.getRecommendedOfferings(parsedLevel, departmentId, sessionId, semesterId);
+    if (validOfferings.length === 0) {
+      throw new Error(`No published course offerings found for ${parsedLevel} Level in your department for the current active session and semester.`);
+    }
+
+    const studentDocs = await StudentProfile.find({
+      level: parsedLevel,
       departmentId,
       isDeleted: false
-    });
+    }).populate('userId', 'loginIdentifier firstName lastName isDeleted');
+
+    const students = studentDocs.filter(s => s.userId && !s.userId.isDeleted);
+    if (students.length === 0) {
+      throw new Error(`No active students found in ${parsedLevel} Level for your department.`);
+    }
 
     let successCount = 0;
+    let alreadyEnrolledCount = 0;
+    let failedCount = 0;
+    let totalEnrollments = 0;
     const errors = [];
 
     for (const student of students) {
+      const studentLabel = student.userId.loginIdentifier
+        || `${student.userId.firstName || ''} ${student.userId.lastName || ''}`.trim()
+        || student._id.toString();
+
       try {
-        const res = await this.applyRecommendedRegistration(student._id, level, departmentId, sessionId, semesterId, coordinatorId);
+        const res = await this.applyRecommendedRegistration(
+          student._id,
+          parsedLevel,
+          departmentId,
+          sessionId,
+          semesterId,
+          coordinatorId,
+          validOfferings
+        );
+
+        totalEnrollments += res.successfulRegistrations.length;
+
         if (res.successfulRegistrations.length > 0) {
           successCount++;
+        } else if (res.errors.length === 0 && res.alreadyEnrolled.length > 0) {
+          alreadyEnrolledCount++;
+        } else if (res.errors.length > 0) {
+          failedCount++;
+        }
+
+        if (res.errors.length > 0) {
+          errors.push(`${studentLabel} (${res.errors.join('; ')})`);
         }
       } catch (err) {
-        errors.push(`Student ${student.loginIdentifier}: ${err.message}`);
+        failedCount++;
+        errors.push(`${studentLabel}: ${err.message}`);
       }
     }
 
-    return { studentsProcessed: students.length, successCount, errors };
+    return {
+      studentsProcessed: students.length,
+      offeringsFound: validOfferings.length,
+      successCount,
+      alreadyEnrolledCount,
+      failedCount,
+      totalEnrollments,
+      errors
+    };
   }
 }
 
