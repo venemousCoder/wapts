@@ -755,9 +755,14 @@ exports.postCohortRegistration = async (req, res, next) => {
   try {
     const profile = await LecturerProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) throw new Error('Lecturer profile not found');
+    if (!profile.departmentId) throw new Error('Your lecturer profile is not assigned to a department');
 
-    const { level } = req.body;
-    if (!Array.isArray(profile.assignedLevels) || !profile.assignedLevels.includes(parseInt(level))) {
+    const parsedLevel = parseInt(req.body.level, 10);
+    if (Number.isNaN(parsedLevel)) {
+      throw new Error('Please select a valid cohort level');
+    }
+
+    if (!Array.isArray(profile.assignedLevels) || !profile.assignedLevels.map(Number).includes(parsedLevel)) {
       throw new Error('Unauthorized level');
     }
 
@@ -767,14 +772,38 @@ exports.postCohortRegistration = async (req, res, next) => {
     }
 
     const result = await RegistrationService.applyCohortRegistration(
-      level,
+      parsedLevel,
       profile.departmentId,
       settings.currentAcademicSession,
       settings.currentSemester,
       req.user._id
     );
 
-    res.redirect(`/lecturer/students?success=${encodeURIComponent(`Cohort Registration complete. Successfully processed ${result.successCount}/${result.studentsProcessed} students.`)}`);
+    const summaryError = result.errors.length > 0
+      ? `Issues (${result.errors.length}): ${result.errors.slice(0, 3).join(' | ')}${result.errors.length > 3 ? ` (+${result.errors.length - 3} more)` : ''}`
+      : '';
+
+    if (result.successCount === 0 && result.alreadyEnrolledCount === result.studentsProcessed) {
+      return res.redirect(
+        `/lecturer/students?success=${encodeURIComponent(`All ${result.studentsProcessed} students in ${parsedLevel} Level are already registered for all ${result.offeringsFound} published course(s).`)}`
+      );
+    }
+
+    if (result.successCount === 0 && result.errors.length > 0) {
+      return res.redirect(
+        `/lecturer/students?error=${encodeURIComponent(`Cohort registration failed for ${parsedLevel} Level. ${summaryError}`)}`
+      );
+    }
+
+    const parts = [
+      `Registered ${result.successCount}/${result.studentsProcessed} students (${result.totalEnrollments} new enrollment${result.totalEnrollments === 1 ? '' : 's'} across ${result.offeringsFound} course${result.offeringsFound === 1 ? '' : 's'})`
+    ];
+    if (result.alreadyEnrolledCount > 0) {
+      parts.push(`${result.alreadyEnrolledCount} already enrolled`);
+    }
+
+    const redirectUrl = `/lecturer/students?success=${encodeURIComponent(`Cohort Registration complete: ${parts.join(', ')}.`)}${summaryError ? `&error=${encodeURIComponent(summaryError)}` : ''}`;
+    res.redirect(redirectUrl);
   } catch (err) {
     res.redirect(`/lecturer/students?error=${encodeURIComponent(err.message)}`);
   }
