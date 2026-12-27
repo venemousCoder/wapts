@@ -489,9 +489,12 @@ exports.getStudents = async (req, res, next) => {
     const LecturerProfile = require('../models/LecturerProfile');
     const profile = await LecturerProfile.findOne({ userId: req.user._id, isDeleted: false });
     
-    if (!profile) {
+    if (!profile || !profile.departmentId) {
       return res.render('lecturer/students', { error: 'Your Lecturer profile is incomplete or not assigned to a department.', students: [] });
     }
+
+    const Department = require('../models/Department');
+    const coordinatorDepartment = await Department.findById(profile.departmentId).lean();
 
     const StudentProfile = require('../models/StudentProfile');
     const User = require('../models/User');
@@ -509,6 +512,7 @@ exports.getStudents = async (req, res, next) => {
     res.render('lecturer/students', { 
       students: fullStudents, 
       assignedLevels: profile.assignedLevels || [],
+      coordinatorDepartment,
       success: req.query.success, 
       error: req.query.error,
       tempPassword: req.session.tempPassword || null,
@@ -526,14 +530,35 @@ exports.createStudent = async (req, res, next) => {
     const LecturerProfile = require('../models/LecturerProfile');
     const profile = await LecturerProfile.findOne({ userId: req.user._id, isDeleted: false });
     
-    if (!profile) {
+    if (!profile || !profile.departmentId) {
       throw new Error('Lecturer profile not found or department not assigned');
     }
 
-    const { loginIdentifier, email, firstName, lastName, phoneNumber, gender, dateOfBirth, level, admissionYear, programme } = req.body;
-    
-    if (!profile.assignedLevels || !profile.assignedLevels.includes(parseInt(level))) {
-      throw new Error('Unauthorized: You can only onboard students for your assigned levels (' + profile.assignedLevels.join(', ') + ')');
+    const { loginIdentifier, email, firstName, lastName, phoneNumber, gender, dateOfBirth, level, admissionYear, programme, departmentId, department } = req.body;
+
+    // Enforce department restriction: Level Coordinators may only add students to their own department
+    const Department = require('../models/Department');
+    const coordinatorDept = await Department.findById(profile.departmentId).lean();
+    if (!coordinatorDept) {
+      throw new Error('Your assigned department could not be found.');
+    }
+
+    const requestedDept = (departmentId || department || '').toString().trim();
+    if (requestedDept) {
+      const normalized = requestedDept.toLowerCase();
+      const matchesOwnDept =
+        requestedDept === coordinatorDept._id.toString() ||
+        (coordinatorDept.name && normalized === coordinatorDept.name.trim().toLowerCase()) ||
+        (coordinatorDept.code && normalized === coordinatorDept.code.trim().toLowerCase());
+
+      if (!matchesOwnDept) {
+        throw new Error(`Unauthorized: You can only add students from your department (${coordinatorDept.name}).`);
+      }
+    }
+
+    const parsedLevel = parseInt(level, 10);
+    if (!Array.isArray(profile.assignedLevels) || profile.assignedLevels.length === 0 || !profile.assignedLevels.map(Number).includes(parsedLevel)) {
+      throw new Error('Unauthorized: You can only onboard students for your assigned levels (' + (profile.assignedLevels || []).join(', ') + ')');
     }
 
     const UserService = require('../services/UserService');
@@ -541,7 +566,7 @@ exports.createStudent = async (req, res, next) => {
 
     const user = await UserService.createUser(
       { loginIdentifier, email, loginType: 'REG_NUMBER', password: tempPassword, firstName, lastName, phoneNumber, gender, dateOfBirth },
-      { departmentId: profile.departmentId, level: parseInt(level), admissionYear, programme },
+      { departmentId: profile.departmentId, level: parsedLevel, admissionYear, programme },
       'Student'
     );
     
@@ -573,12 +598,16 @@ exports.importStudents = async (req, res, next) => {
     const LecturerProfile = require('../models/LecturerProfile');
     const profile = await LecturerProfile.findOne({ userId: req.user._id, isDeleted: false });
     
-    if (!profile) {
+    if (!profile || !profile.departmentId) {
       throw new Error('Lecturer profile not found or department not assigned');
     }
 
     if (!req.file) {
       throw new Error('No file uploaded');
+    }
+
+    if (!Array.isArray(profile.assignedLevels) || profile.assignedLevels.length === 0) {
+      throw new Error('Unauthorized: You do not have any assigned levels to import students into.');
     }
 
     const StudentImportService = require('../services/StudentImportService');
@@ -599,7 +628,7 @@ function canManageStudent(lecturerProfile, studentProfile) {
     studentProfile &&
     studentProfile.departmentId &&
     studentProfile.departmentId.toString() === lecturerProfile.departmentId.toString() &&
-    lecturerProfile.assignedLevels.includes(studentProfile.level)
+    lecturerProfile.assignedLevels.map(Number).includes(Number(studentProfile.level))
   );
 }
 
