@@ -1,20 +1,20 @@
 const StudentProfile = require('../models/StudentProfile');
 const Result = require('../models/Result');
 const Enrollment = require('../models/Enrollment');
-const CourseOffering = require('../models/CourseOffering');
-const Course = require('../models/Course');
-const Semester = require('../models/Semester');
-const AcademicSession = require('../models/AcademicSession');
+const ClassificationService = require('./ClassificationService');
 
 class ReportService {
-  async generateTranscriptData(studentId) {
-    const student = await StudentProfile.findOne({ userId: studentId, isDeleted: false }).populate('departmentId');
+  async generateTranscriptData(studentUserId) {
+    const student = await StudentProfile.findOne({ userId: studentUserId, isDeleted: false })
+      .populate('departmentId')
+      .populate('userId', 'firstName lastName loginIdentifier email')
+      .lean();
     if (!student) throw new Error('Student not found');
 
-    const enrollments = await Enrollment.find({ studentId: student._id });
+    const enrollments = await Enrollment.find({ studentId: student._id }).select('_id').lean();
     const enrollmentIds = enrollments.map(e => e._id);
 
-    const results = await Result.find({ 
+    const results = await Result.find({
       enrollmentId: { $in: enrollmentIds },
       status: 'Published'
     }).populate({
@@ -27,17 +27,22 @@ class ReportService {
           { path: 'sessionId', select: 'name' }
         ]
       }
-    });
+    }).lean();
 
     // Group results by session and semester
     const groupedResults = {};
-    
+    let overallCreditsAttempted = 0;
+    let overallCreditsEarned = 0;
+    let overallGradePoints = 0;
+
     results.forEach(result => {
-      const offering = result.enrollmentId.courseOfferingId;
+      const offering = result.enrollmentId && result.enrollmentId.courseOfferingId;
+      if (!offering || !offering.courseId || !offering.sessionId || !offering.semesterId) return;
+
       const sessionName = offering.sessionId.name;
       const semesterName = offering.semesterId.name;
       const key = `${sessionName} - ${semesterName}`;
-      
+
       if (!groupedResults[key]) {
         groupedResults[key] = {
           sessionName,
@@ -47,25 +52,40 @@ class ReportService {
           totalGradePoints: 0
         };
       }
-      
+
       groupedResults[key].results.push(result);
-      const credits = offering.courseId.creditUnits || 0;
+      const credits = Number(offering.courseId.creditUnits) || 0;
+      const gp = Number(result.gradePoint) || 0;
       groupedResults[key].totalCredits += credits;
-      groupedResults[key].totalGradePoints += (result.gradePoint * credits);
+      groupedResults[key].totalGradePoints += gp * credits;
+
+      overallCreditsAttempted += credits;
+      overallGradePoints += gp * credits;
+      if (result.isPass) {
+        overallCreditsEarned += credits;
+      }
     });
 
     // Calculate Semester GPAs
     Object.keys(groupedResults).forEach(key => {
       const group = groupedResults[key];
-      group.gpa = group.totalCredits > 0 ? (group.totalGradePoints / group.totalCredits).toFixed(2) : 0;
+      group.gpa = group.totalCredits > 0 ? (group.totalGradePoints / group.totalCredits).toFixed(2) : '0.00';
     });
+
+    const cgpa = overallCreditsAttempted > 0
+      ? parseFloat((overallGradePoints / overallCreditsAttempted).toFixed(2))
+      : Number(student.currentCGPA || 0);
+    const creditsEarned = overallCreditsAttempted > 0
+      ? overallCreditsEarned
+      : Number(student.totalCreditsEarned || 0);
+    const classification = await ClassificationService.determineClassification(cgpa);
 
     return {
       student,
       academicRecord: Object.values(groupedResults),
-      cgpa: student.currentCGPA,
-      creditsEarned: student.totalCreditsEarned,
-      classification: student.graduationStatus // Depending on how we store classification
+      cgpa,
+      creditsEarned,
+      classification
     };
   }
 }

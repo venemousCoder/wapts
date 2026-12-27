@@ -32,5 +32,6 @@ router.get('/attendance', studentController.getAttendance);
 router.get('/results', studentController.getResults);
 
 router.get('/transcript', studentController.getTranscript);
+router.get('/transcript/download', studentController.downloadTranscript);
 
 module.exports = router;
