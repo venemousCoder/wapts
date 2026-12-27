@@ -1,6 +1,10 @@
 const mongoose = require('mongoose');
 const Enrollment = require('../models/Enrollment');
 const CourseOffering = require('../models/CourseOffering');
+const Course = require('../models/Course');
+const Department = require('../models/Department');
+const AcademicSession = require('../models/AcademicSession');
+const Semester = require('../models/Semester');
 const Result = require('../models/Result');
 const SystemSetting = require('../models/SystemSetting');
 const AuditLog = require('../models/AuditLog');
@@ -143,17 +147,72 @@ class RegistrationService {
       sessionId,
       semesterId,
       status: 'Published',
-      isDeleted: false
+      isDeleted: { $ne: true }
     }).populate('courseId');
 
     return recommendedOfferings.filter(off =>
       off.courseId &&
-      !off.courseId.isDeleted &&
+      off.courseId.isDeleted !== true &&
       off.courseId.status !== 'Archived' &&
       off.courseId.departmentId &&
       Number(off.courseId.level) === parsedLevel &&
       off.courseId.departmentId.toString() === departmentId.toString()
     );
+  }
+
+  /**
+   * Explain clearly why no published offerings matched a cohort registration query
+   */
+  static async diagnoseMissingOfferings(level, departmentId, sessionId, semesterId) {
+    const [dept, activeSession, activeSemester, levelCourses, deptCourses] = await Promise.all([
+      Department.findById(departmentId).lean(),
+      AcademicSession.findById(sessionId).lean(),
+      Semester.findById(semesterId).lean(),
+      Course.find({ departmentId, level, isDeleted: { $ne: true }, status: { $ne: 'Archived' } }).lean(),
+      Course.find({ departmentId, isDeleted: { $ne: true }, status: { $ne: 'Archived' } }).lean()
+    ]);
+
+    const deptLabel = dept ? `${dept.name} (${dept.code})` : 'your department';
+    const activeLabel = `${activeSession ? activeSession.name : sessionId} - ${activeSemester ? activeSemester.name : semesterId}`;
+
+    if (levelCourses.length === 0) {
+      const availableLevels = [...new Set(deptCourses.map(c => c.level))].sort((a, b) => a - b);
+      const levelHint = availableLevels.length > 0
+        ? ` Existing active courses in ${deptLabel} are for level(s): ${availableLevels.join(', ')}.`
+        : '';
+      return `No active courses exist for ${level} Level in ${deptLabel}.${levelHint} Ask the HOD to create courses and publish offerings for ${activeLabel}.`;
+    }
+
+    const levelCourseIds = levelCourses.map(c => c._id);
+    const activeTermOfferings = await CourseOffering.find({
+      courseId: { $in: levelCourseIds },
+      sessionId,
+      semesterId,
+      isDeleted: { $ne: true }
+    }).lean();
+
+    if (activeTermOfferings.length > 0) {
+      const draftCount = activeTermOfferings.filter(o => o.status === 'Draft').length;
+      const closedCount = activeTermOfferings.filter(o => o.status === 'Closed').length;
+      const details = [];
+      if (draftCount > 0) details.push(`${draftCount} Draft`);
+      if (closedCount > 0) details.push(`${closedCount} Closed`);
+      return `Found ${activeTermOfferings.length} offering(s) for ${level} Level in ${deptLabel} for ${activeLabel}, but none are Published (${details.join(', ') || 'non-published status'}). Ask the HOD to publish them on Course Offerings.`;
+    }
+
+    const otherTermOfferings = await CourseOffering.find({
+      courseId: { $in: levelCourseIds },
+      status: 'Published',
+      isDeleted: { $ne: true }
+    }).populate('sessionId semesterId').lean();
+
+    if (otherTermOfferings.length > 0) {
+      const sample = otherTermOfferings[0];
+      const sampleTerm = `${sample.sessionId ? sample.sessionId.name : 'Unknown Session'} - ${sample.semesterId ? sample.semesterId.name : 'Unknown Semester'}`;
+      return `Found ${otherTermOfferings.length} published offering(s) for ${level} Level in ${deptLabel}, but they belong to a different session/semester (e.g. ${sampleTerm}) instead of the active term (${activeLabel}). Check Admin Settings or offering session/semester.`;
+    }
+
+    return `Found ${levelCourses.length} course(s) for ${level} Level in ${deptLabel}, but no course offerings have been created for ${activeLabel} yet. Ask the HOD to create and publish offerings.`;
   }
 
   /**
@@ -198,7 +257,8 @@ class RegistrationService {
 
     const validOfferings = await this.getRecommendedOfferings(parsedLevel, departmentId, sessionId, semesterId);
     if (validOfferings.length === 0) {
-      throw new Error(`No published course offerings found for ${parsedLevel} Level in your department for the current active session and semester.`);
+      const reason = await this.diagnoseMissingOfferings(parsedLevel, departmentId, sessionId, semesterId);
+      throw new Error(reason);
     }
 
     const studentDocs = await StudentProfile.find({
