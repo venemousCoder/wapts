@@ -850,6 +850,14 @@ h1, h2, h3, h4, h5, h6,
   box-shadow: 0 28px 60px -20px rgba(5, 30, 16, 0.35);
 }
 
+.modal-dialog-scrollable .modal-content > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .modal-backdrop.show {
   backdrop-filter: blur(4px);
 }

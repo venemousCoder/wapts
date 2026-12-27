@@ -136,7 +136,7 @@
       <div class="modal fade" id="scoreModal<%= assessment._id %>" tabindex="-1" aria-labelledby="scoreModalLabel<%= assessment._id %>" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
           <div class="modal-content border-0 shadow">
-            <form action="/lecturer/assessments/scores" method="POST" id="scoreForm<%= assessment._id %>" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }">
+            <form action="/lecturer/assessments/scores" method="POST" id="scoreForm<%= assessment._id %>" class="d-flex flex-column overflow-hidden flex-grow-1" style="min-height: 0;" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }">
               <input type="hidden" name="assessmentId" value="<%= assessment._id %>">
               <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
               <div class="modal-header border-bottom">
@@ -193,7 +193,7 @@
     <div class="modal fade" id="createAssessmentModal" tabindex="-1" aria-labelledby="createAssessmentModalLabel" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
-          <form action="/lecturer/assessments" method="POST" id="createAssessmentForm" onsubmit="const btn = document.getElementById('submitAssessmentBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }">
+          <form action="/lecturer/assessments" method="POST" id="createAssessmentForm" class="d-flex flex-column overflow-hidden flex-grow-1" style="min-height: 0;" onsubmit="const btn = document.getElementById('submitAssessmentBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }">
             <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
             <div class="modal-header border-bottom">
               <h5 class="modal-title fw-bold mb-0" id="createAssessmentModalLabel">New Assessment</h5>
