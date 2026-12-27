@@ -82,6 +82,7 @@ router.post('/offerings', [
 router.get('/offerings/lookup-lecturer', hodController.lookupLecturer);
 router.post('/offerings/:id/publish', hodController.publishOffering);
 router.post('/offerings/:id/close', hodController.closeOffering);
+router.post('/offerings/:id/reopen', hodController.reopenOffering);
 
 router.post('/offerings/bulk-action', [
   body('action').isIn(['publish']).withMessage('Invalid action'),
