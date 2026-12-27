@@ -2,10 +2,22 @@ const fs = require('fs');
 const csv = require('csv-parser');
 const UserService = require('./UserService');
 const User = require('../models/User');
+const Department = require('../models/Department');
 const crypto = require('crypto');
 
 class StudentImportService {
   async importFromCSV(filePath, departmentId, adminUserId, assignedLevels = null) {
+    if (!departmentId) {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      throw new Error('A valid department is required to import students.');
+    }
+
+    const coordinatorDept = await Department.findById(departmentId).lean();
+    if (!coordinatorDept) {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      throw new Error('Assigned department not found.');
+    }
+
     const results = [];
     const errors = [];
     let processed = 0;
@@ -28,15 +40,38 @@ class StudentImportService {
               const programme = row.programme || row['Programme'];
               const level = row.level || row['Level'];
               const admissionYear = row.admissionYear || row['Admission Session'];
+              const rowDepartment = (
+                row.departmentId ||
+                row.department ||
+                row['Department'] ||
+                row.departmentCode ||
+                row['Department Code'] ||
+                ''
+              ).toString().trim();
 
               if (!firstName || !lastName || !loginIdentifier || !level) {
                 errors.push(`Row ${processed}: Missing required fields (firstName, lastName, Registration Number, Level)`);
                 continue;
               }
 
-              if (assignedLevels && assignedLevels.length > 0) {
-                if (!assignedLevels.includes(parseInt(level))) {
-                  errors.push(`Row ${processed}: Unauthorized level ${level}. You can only import students for levels: ${assignedLevels.join(', ')}`);
+              // Validate department if supplied in the CSV row
+              if (rowDepartment) {
+                const normalizedDept = rowDepartment.toLowerCase();
+                const matchesOwnDept =
+                  rowDepartment === coordinatorDept._id.toString() ||
+                  (coordinatorDept.name && normalizedDept === coordinatorDept.name.trim().toLowerCase()) ||
+                  (coordinatorDept.code && normalizedDept === coordinatorDept.code.trim().toLowerCase());
+
+                if (!matchesOwnDept) {
+                  errors.push(`Row ${processed}: Unauthorized department '${rowDepartment}'. You can only import students from your department (${coordinatorDept.name}).`);
+                  continue;
+                }
+              }
+
+              if (assignedLevels !== null) {
+                const allowedLevels = Array.isArray(assignedLevels) ? assignedLevels.map(Number) : [];
+                if (allowedLevels.length === 0 || !allowedLevels.includes(parseInt(level, 10))) {
+                  errors.push(`Row ${processed}: Unauthorized level ${level}. You can only import students for levels: ${allowedLevels.join(', ')}`);
                   continue;
                 }
               }
