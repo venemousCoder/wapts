@@ -207,7 +207,7 @@ document.addEventListener('DOMContentLoaded', function() {
       data: {
         labels: ['Students', 'Lecturers', 'HODs', 'Admins'],
         datasets: [{
-          data: [<%= totalStudents %>, <%= activeLecturers %>, <%= totalDepartments %>, 1],
+          data: [<%= totalStudents %>, <%= activeLecturers %>, <%= typeof totalHods !== 'undefined' ? totalHods : 0 %>, <%= typeof totalAdmins !== 'undefined' ? totalAdmins : 0 %>],
           backgroundColor: [
             '#16a34a', // Success green for students
             '#0284c7', // Info blue for lecturers
