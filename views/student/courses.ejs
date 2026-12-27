@@ -8,7 +8,7 @@
 
   <% if (typeof success !== 'undefined' && success) { %>
     <div class="alert alert-success alert-dismissible fade show" role="alert">
-      <i class="fas fa-check-circle me-2"></i> Action completed successfully.
+      <i class="fas fa-check-circle me-2"></i> <%= success === 'true' ? 'Action completed successfully.' : success %>
       <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
   <% } %>
@@ -29,12 +29,13 @@
         <div class="card-body">
           <% if (enrollments && enrollments.length > 0) { %>
             <form action="/student/courses/bulk-enroll" method="POST" id="bulkDropForm">
+              <input type="hidden" name="action" value="drop">
               <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                 <div class="form-check">
                   <input class="form-check-input" type="checkbox" id="selectAllRegistered">
                   <label class="form-check-label fw-bold" for="selectAllRegistered">Select All</label>
                 </div>
-                <button type="submit" name="action" value="drop" class="btn btn-sm btn-outline-danger px-3 rounded-pill" onclick="return confirm('Are you sure you want to drop the selected courses?');">
+                <button type="submit" class="btn btn-sm btn-outline-danger px-3 rounded-pill" onclick="return confirm('Are you sure you want to drop the selected courses?');">
                   <i class="fas fa-times me-1"></i> Drop Selected
                 </button>
               </div>
@@ -88,13 +89,14 @@
         </div>
         <div class="card-body">
           <% if (availableOfferings && availableOfferings.length > 0) { %>
-            <form action="/student/courses/bulk-enroll" method="POST" id="bulkEnrollForm">
+            <form action="/student/courses/bulk-enroll" method="POST" id="bulkEnrollForm" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.innerHTML = '<span class=\'spinner-border spinner-border-sm\' role=\'status\' aria-hidden=\'true\'></span> Enrolling...'; }">
+              <input type="hidden" name="action" value="enroll">
               <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                 <div class="form-check">
                   <input class="form-check-input" type="checkbox" id="selectAllAvailable">
                   <label class="form-check-label fw-bold" for="selectAllAvailable">Select All</label>
                 </div>
-                <button type="submit" name="action" value="enroll" class="btn btn-sm btn-outline-primary px-3 rounded-pill" onclick="this.disabled=true; this.innerHTML='<span class=\'spinner-border spinner-border-sm\' role=\'status\' aria-hidden=\'true\'></span> Enrolling...'; this.form.submit();">
+                <button type="submit" class="btn btn-sm btn-outline-primary px-3 rounded-pill">
                   <i class="fas fa-check me-1"></i> Enroll Selected
                 </button>
               </div>

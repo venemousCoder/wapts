@@ -115,22 +115,41 @@ exports.getCourses = async (req, res, next) => {
     const profile = await StudentProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) return ResponseHandler.error(res, 'Student profile not found', 404);
 
-    const enrollments = await Enrollment.find({ studentId: profile._id, status: 'Enrolled' })
+    const SystemSetting = require('../models/SystemSetting');
+    const settings = await SystemSetting.findOne().lean();
+
+    const allEnrollments = await Enrollment.find({ studentId: profile._id, status: 'Enrolled' })
       .populate({ path: 'courseOfferingId', populate: { path: 'courseId lecturerId' } })
       .lean();
-    
-    const enrolledOfferingIds = enrollments.map(e => e.courseOfferingId?._id).filter(id => id);
-    const availableOfferings = await CourseOffering.find({
-      _id: { $nin: enrolledOfferingIds },
-      status: 'Active',
-      isDeleted: false
-    }).populate('courseId lecturerId').lean();
 
-    res.render('student/courses', { 
-      enrollments, 
+    const enrollments = allEnrollments.filter(e => e.courseOfferingId && e.courseOfferingId.courseId);
+    const enrolledOfferingIds = enrollments.map(e => e.courseOfferingId._id);
+
+    let availableOfferings = [];
+    if (settings && settings.currentAcademicSession && settings.currentSemester) {
+      const candidateOfferings = await CourseOffering.find({
+        _id: { $nin: enrolledOfferingIds },
+        sessionId: settings.currentAcademicSession,
+        semesterId: settings.currentSemester,
+        status: 'Published',
+        isDeleted: false
+      }).populate('courseId lecturerId').lean();
+
+      availableOfferings = candidateOfferings.filter(o =>
+        o.courseId &&
+        !o.courseId.isDeleted &&
+        o.courseId.status !== 'Archived' &&
+        o.courseId.departmentId &&
+        profile.departmentId &&
+        o.courseId.departmentId.toString() === profile.departmentId.toString()
+      );
+    }
+
+    res.render('student/courses', {
+      enrollments,
       availableOfferings,
       success: req.query.success,
-      error: req.query.error 
+      error: req.query.error
     });
   } catch (err) {
     next(err);
@@ -142,18 +161,16 @@ exports.enrollCourse = async (req, res, next) => {
     const profile = await StudentProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) return ResponseHandler.error(res, 'Student profile not found', 404);
 
+    const RegistrationService = require('../services/RegistrationService');
     const { courseOfferingId } = req.body;
-    const enrollment = await EnrollmentService.enrollStudent(profile._id, courseOfferingId);
-    
-    // Check if it's an AJAX request (e.g. from fetch)
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    const enrollment = await RegistrationService.registerStudent(profile._id, courseOfferingId, req.user._id);
+
+    if (req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1)) {
       return ResponseHandler.success(res, enrollment, 'Enrolled successfully');
     }
-    // Redirect with success flash if using standard form submit (we will use flash middleware or redirect back)
-    // Wait, the project doesn't have connect-flash, so we will use a success query param or AJAX
-    res.redirect('/student/courses?success=true');
+    res.redirect('/student/courses?success=' + encodeURIComponent('Course enrolled successfully.'));
   } catch (err) {
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    if (req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1)) {
       return next(err);
     }
     res.redirect(`/student/courses?error=${encodeURIComponent(err.message)}`);
@@ -163,14 +180,16 @@ exports.enrollCourse = async (req, res, next) => {
 exports.postBulkEnrollAction = async (req, res, next) => {
   try {
     const { action, courseOfferingIds } = req.body;
-    
+
     const profile = await StudentProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) throw new Error('Student profile not found');
 
     const RegistrationService = require('../services/RegistrationService');
+    const ids = Array.isArray(courseOfferingIds) ? courseOfferingIds : [courseOfferingIds];
     let successCount = 0;
-    
-    for (const offeringId of courseOfferingIds) {
+    const errors = [];
+
+    for (const offeringId of ids) {
       try {
         if (action === 'enroll') {
           await RegistrationService.registerStudent(profile._id, offeringId, req.user._id);
@@ -180,10 +199,21 @@ exports.postBulkEnrollAction = async (req, res, next) => {
         successCount++;
       } catch (err) {
         console.error(`Failed to ${action} offering ${offeringId} for student ${profile._id}:`, err);
+        errors.push(err.message);
       }
     }
 
-    res.redirect(`/student/courses?success=${successCount}+courses+successfully+${action}ed`);
+    const actionVerb = action === 'drop' ? 'dropped' : 'enrolled';
+    if (successCount === 0) {
+      const errorMsg = errors.length > 0
+        ? `Failed to ${action} selected course(s): ${errors[0]}`
+        : `No courses were ${actionVerb}.`;
+      return res.redirect(`/student/courses?error=${encodeURIComponent(errorMsg)}`);
+    }
+
+    const successMsg = `${successCount} ${successCount === 1 ? 'course' : 'courses'} successfully ${actionVerb}.`;
+    const redirectUrl = `/student/courses?success=${encodeURIComponent(successMsg)}${errors.length > 0 ? `&error=${encodeURIComponent(`${errors.length} failed: ${errors[0]}`)}` : ''}`;
+    res.redirect(redirectUrl);
   } catch (err) {
     res.redirect(`/student/courses?error=${encodeURIComponent(err.message)}`);
   }
