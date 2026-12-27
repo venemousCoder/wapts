@@ -26,7 +26,9 @@ router.post('/assessments/:id/publish', lecturerController.publishAssessment);
 
 router.post('/assessments/bulk-action', [
   body('action').isIn(['publish']).withMessage('Invalid action'),
-  body('assessmentIds').isArray({ min: 1 }).withMessage('At least one assessment must be selected')
+  body('assessmentIds')
+    .customSanitizer(v => (v === undefined || v === null || v === '' ? [] : Array.isArray(v) ? v : [v]))
+    .isArray({ min: 1 }).withMessage('At least one assessment must be selected')
 ], validate, lecturerController.postBulkAssessmentAction);
 router.get('/results', lecturerController.getResultsView);
 

@@ -8,7 +8,7 @@
 
   <% if (typeof success !== 'undefined' && success) { %>
     <div class="alert alert-success alert-dismissible fade show" role="alert">
-      <i class="fas fa-check-circle me-2"></i> Action completed successfully.
+      <i class="fas fa-check-circle me-2"></i> <%= success === 'true' ? 'Action completed successfully.' : success %>
       <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
   <% } %>
@@ -56,19 +56,22 @@
           </div>
           <div class="card-body">
             <% if (assessments.length > 0) { %>
-              <form action="/lecturer/assessments/bulk-action" method="POST" id="bulkAssessmentForm">
+              <% const hasDrafts = assessments.some(a => a.status === 'Draft'); %>
+              <form action="/lecturer/assessments/bulk-action" method="POST" id="bulkAssessmentForm" onsubmit="if (this.querySelectorAll('.assessment-checkbox:checked').length === 0) { alert('Please check at least one draft assessment to publish.'); return false; }">
                 <input type="hidden" name="action" value="publish">
-                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                  <div class="form-check">
-                    <input class="form-check-input" type="checkbox" id="selectAllAssessments">
-                    <label class="form-check-label fw-bold" for="selectAllAssessments">Select All Drafts</label>
+                <% if (hasDrafts) { %>
+                  <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="selectAllAssessments">
+                      <label class="form-check-label fw-bold" for="selectAllAssessments">Select All Drafts</label>
+                    </div>
+                    <div>
+                      <button type="submit" class="btn btn-sm btn-outline-success px-3 rounded-pill">
+                        <i class="fas fa-bullhorn me-1"></i> Publish Selected
+                      </button>
+                    </div>
                   </div>
-                  <div>
-                    <button type="submit" class="btn btn-sm btn-outline-success px-3 rounded-pill">
-                      <i class="fas fa-bullhorn me-1"></i> Publish Selected
-                    </button>
-                  </div>
-                </div>
+                <% } %>
                 <div class="table-responsive">
                   <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
@@ -135,56 +138,54 @@
     <% assessments.filter(a => a.status === 'Published').forEach(assessment => { %>
       <div class="modal fade" id="scoreModal<%= assessment._id %>" tabindex="-1" aria-labelledby="scoreModalLabel<%= assessment._id %>" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-          <div class="modal-content border-0 shadow">
-            <form action="/lecturer/assessments/scores" method="POST" id="scoreForm<%= assessment._id %>" class="d-flex flex-column overflow-hidden flex-grow-1" style="min-height: 0;" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }">
-              <input type="hidden" name="assessmentId" value="<%= assessment._id %>">
-              <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
-              <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold mb-0" id="scoreModalLabel<%= assessment._id %>">Enter Scores: <%= assessment.title %> (<%= assessment.assessmentTypeId ? assessment.assessmentTypeId.name : 'Unknown' %>)</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          <form action="/lecturer/assessments/scores" method="POST" id="scoreForm<%= assessment._id %>" class="modal-content border-0 shadow" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }">
+            <input type="hidden" name="assessmentId" value="<%= assessment._id %>">
+            <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
+            <div class="modal-header border-bottom">
+              <h5 class="modal-title fw-bold mb-0" id="scoreModalLabel<%= assessment._id %>">Enter Scores: <%= assessment.title %> (<%= assessment.assessmentTypeId ? assessment.assessmentTypeId.name : 'Unknown' %>)</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" style="max-height: calc(100vh - 12rem); overflow-y: auto;">
+              <div class="alert alert-info py-2 small">
+                Maximum Marks: <strong><%= assessment.maximumMarks %></strong> &middot; Weight: <strong><%= assessment.weight %>%</strong>. Leave blank to skip a student for now.
               </div>
-              <div class="modal-body">
-                <div class="alert alert-info py-2 small">
-                  Maximum Marks: <strong><%= assessment.maximumMarks %></strong> &middot; Weight: <strong><%= assessment.weight %>%</strong>. Leave blank to skip a student for now.
-                </div>
-                <% if (enrolledStudents.length > 0) { %>
-                  <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                      <thead>
+              <% if (enrolledStudents.length > 0) { %>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Student</th>
+                        <th>Identifier</th>
+                        <th style="width: 150px;">Score</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <% enrolledStudents.forEach((student, index) => {
+                          const existingScore = studentAssessments.find(sa => sa.studentId.toString() === student._id.toString() && sa.assessmentId.toString() === assessment._id.toString());
+                      %>
                         <tr>
-                          <th>Student</th>
-                          <th>Identifier</th>
-                          <th style="width: 150px;">Score</th>
+                          <td><%= student.userId.firstName %> <%= student.userId.lastName %></td>
+                          <td><span class="text-muted"><%= student.userId.loginIdentifier %></span></td>
+                          <td>
+                            <input type="hidden" name="scoresData[<%= index %>][studentId]" value="<%= student._id %>">
+                            <input type="number" name="scoresData[<%= index %>][score]" class="form-control form-control-sm" min="0" max="<%= assessment.maximumMarks %>" value="<%= existingScore ? existingScore.score : '' %>" step="0.1" placeholder="0–<%= assessment.maximumMarks %>">
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        <% enrolledStudents.forEach((student, index) => {
-                            const existingScore = studentAssessments.find(sa => sa.studentId.toString() === student._id.toString() && sa.assessmentId.toString() === assessment._id.toString());
-                        %>
-                          <tr>
-                            <td><%= student.userId.firstName %> <%= student.userId.lastName %></td>
-                            <td><span class="text-muted"><%= student.userId.loginIdentifier %></span></td>
-                            <td>
-                              <input type="hidden" name="scoresData[<%= index %>][studentId]" value="<%= student._id %>">
-                              <input type="number" name="scoresData[<%= index %>][score]" class="form-control form-control-sm" min="0" max="<%= assessment.maximumMarks %>" value="<%= existingScore ? existingScore.score : '' %>" step="0.1" placeholder="0–<%= assessment.maximumMarks %>">
-                            </td>
-                          </tr>
-                        <% }) %>
-                      </tbody>
-                    </table>
-                  </div>
-                <% } else { %>
-                  <p class="text-muted text-center py-3 mb-0">No students enrolled.</p>
-                <% } %>
-              </div>
-              <div class="modal-footer border-top">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <% if (enrolledStudents.length > 0) { %>
-                  <button type="submit" class="btn btn-primary px-4">Save Scores</button>
-                <% } %>
-              </div>
-            </form>
-          </div>
+                      <% }) %>
+                    </tbody>
+                  </table>
+                </div>
+              <% } else { %>
+                <p class="text-muted text-center py-3 mb-0">No students enrolled.</p>
+              <% } %>
+            </div>
+            <div class="modal-footer border-top">
+              <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+              <% if (enrolledStudents.length > 0) { %>
+                <button type="submit" class="btn btn-primary px-4">Save Scores</button>
+              <% } %>
+            </div>
+          </form>
         </div>
       </div>
     <% }) %>
@@ -192,14 +193,13 @@
     <!-- Create Assessment Modal -->
     <div class="modal fade" id="createAssessmentModal" tabindex="-1" aria-labelledby="createAssessmentModalLabel" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow">
-          <form action="/lecturer/assessments" method="POST" id="createAssessmentForm" class="d-flex flex-column overflow-hidden flex-grow-1" style="min-height: 0;" onsubmit="const btn = document.getElementById('submitAssessmentBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }">
-            <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
-            <div class="modal-header border-bottom">
-              <h5 class="modal-title fw-bold mb-0" id="createAssessmentModalLabel">New Assessment</h5>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
+        <form action="/lecturer/assessments" method="POST" id="createAssessmentForm" class="modal-content border-0 shadow" onsubmit="const btn = document.getElementById('submitAssessmentBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }">
+          <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
+          <div class="modal-header border-bottom">
+            <h5 class="modal-title fw-bold mb-0" id="createAssessmentModalLabel">New Assessment</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body" style="max-height: calc(100vh - 12rem); overflow-y: auto;">
               <div class="mb-3">
                 <label for="title" class="form-label small fw-bold">Assessment Title</label>
                 <input type="text" name="title" id="title" class="form-control" placeholder="e.g. Quiz 1" required maxlength="100">
@@ -242,12 +242,11 @@
                 </select>
               </div>
             </div>
-            <div class="modal-footer border-top">
-              <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-              <button type="submit" class="btn btn-primary px-4" id="submitAssessmentBtn" <%= remainingWeight <= 0 ? 'disabled' : '' %>>Create Assessment</button>
-            </div>
-          </form>
-        </div>
+          <div class="modal-footer border-top">
+            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary px-4" id="submitAssessmentBtn" <%= remainingWeight <= 0 ? 'disabled' : '' %>>Create Assessment</button>
+          </div>
+        </form>
       </div>
     </div>
   <% } %>
@@ -280,8 +279,15 @@
   });
 
   function submitSingleAssessmentAction(assessmentId, action) {
+    const form = document.getElementById('singleActionForm');
+    if (action === 'publish') {
+      form.action = `/lecturer/assessments/${assessmentId}/publish`;
+      form.innerHTML = '';
+      form.submit();
+      return;
+    }
     document.getElementById('singleActionType').value = action;
     document.getElementById('singleActionAssessmentId').value = assessmentId;
-    document.getElementById('singleActionForm').submit();
+    form.submit();
   }
 </script>
