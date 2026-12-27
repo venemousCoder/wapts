@@ -110,7 +110,9 @@
                 </td>
                 <td>
                   <span class="badge bg-secondary bg-opacity-10 text-secondary">
-                    <i class="far fa-calendar-alt me-1"></i> <%= offering.semesterId ? offering.semesterId.name : 'N/A' %>
+                    <i class="far fa-calendar-alt me-1"></i>
+                    <% const dashSess = offering.sessionId ? offering.sessionId.name : (offering.semesterId && offering.semesterId.sessionId ? offering.semesterId.sessionId.name : ''); %>
+                    <%= dashSess ? dashSess + ' - ' : '' %><%= offering.semesterId ? offering.semesterId.name : 'N/A' %>
                   </span>
                 </td>
                 <td>

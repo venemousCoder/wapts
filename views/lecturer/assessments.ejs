@@ -28,7 +28,8 @@
             <option value="" disabled <%= !selectedOffering ? 'selected' : '' %>>Choose a course...</option>
             <% assignedOfferings.forEach(offering => { %>
               <option value="<%= offering._id %>" <%= selectedOffering && selectedOffering._id.toString() === offering._id.toString() ? 'selected' : '' %>>
-                <%= offering.courseId.code %> - <%= offering.courseId.title %> (<%= offering.semesterId.name %>)
+                <% const assessSess = offering.sessionId ? offering.sessionId.name : (offering.semesterId && offering.semesterId.sessionId ? offering.semesterId.sessionId.name : ''); %>
+                <%= offering.courseId.code %> - <%= offering.courseId.title %> (<%= assessSess ? assessSess + ' - ' : '' %><%= offering.semesterId ? offering.semesterId.name : 'N/A' %>)
               </option>
             <% }) %>
           </select>
@@ -42,22 +43,28 @@
     <div class="row g-4 mb-4">
       <div class="col-12">
         <div class="card border-0 shadow-sm">
+          <% const currentWeight = assessments.reduce((sum, a) => sum + (Number(a.weight) || 0), 0); %>
+          <% const remainingWeight = Math.max(0, 100 - currentWeight); %>
           <div class="card-header bg-white border-0 pt-4 pb-2 d-flex justify-content-between align-items-center">
-            <h5 class="fw-bold text-primary mb-0"><i class="fas fa-tasks me-2"></i> Course Assessments</h5>
-            <button class="btn btn-sm btn-primary px-3 rounded-pill" data-bs-toggle="modal" data-bs-target="#createAssessmentModal">
+            <div>
+              <h5 class="fw-bold text-primary mb-0"><i class="fas fa-tasks me-2"></i> Course Assessments</h5>
+              <small class="text-muted">Total Weight Allocated: <strong><%= currentWeight %>%</strong> / 100%</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary px-3 rounded-pill" data-bs-toggle="modal" data-bs-target="#createAssessmentModal" <%= remainingWeight <= 0 ? 'disabled' : '' %>>
               <i class="fas fa-plus me-1"></i> New Assessment
             </button>
           </div>
           <div class="card-body">
             <% if (assessments.length > 0) { %>
               <form action="/lecturer/assessments/bulk-action" method="POST" id="bulkAssessmentForm">
+                <input type="hidden" name="action" value="publish">
                 <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                   <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="selectAllAssessments">
                     <label class="form-check-label fw-bold" for="selectAllAssessments">Select All Drafts</label>
                   </div>
                   <div>
-                    <button type="submit" name="action" value="publish" class="btn btn-sm btn-outline-success px-3 rounded-pill">
+                    <button type="submit" class="btn btn-sm btn-outline-success px-3 rounded-pill">
                       <i class="fas fa-bullhorn me-1"></i> Publish Selected
                     </button>
                   </div>
@@ -87,7 +94,7 @@
                             <% } %>
                           </td>
                           <td class="fw-bold"><%= assessment.title %></td>
-                          <td class="fw-medium"><%= assessment.assessmentTypeId.name %></td>
+                          <td class="fw-medium"><%= assessment.assessmentTypeId ? assessment.assessmentTypeId.name : 'Unknown' %></td>
                           <td><%= assessment.weight %>%</td>
                           <td><%= assessment.maximumMarks %></td>
                           <td><%= assessment.dueDate ? new Date(assessment.dueDate).toLocaleDateString() : 'N/A' %></td>
@@ -108,59 +115,6 @@
                             <% } %>
                           </td>
                         </tr>
-
-                        <!-- Score Entry Modal -->
-                        <div class="modal fade" id="scoreModal<%= assessment._id %>" tabindex="-1" aria-labelledby="scoreModalLabel<%= assessment._id %>" aria-hidden="true">
-                          <div class="modal-dialog modal-lg modal-dialog-scrollable">
-                            <form action="/lecturer/assessments/scores" method="POST" id="scoreForm<%= assessment._id %>">
-                              <input type="hidden" name="assessmentId" value="<%= assessment._id %>">
-                              <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
-                              <div class="modal-content">
-                                <div class="modal-header">
-                                  <h5 class="modal-title fw-bold" id="scoreModalLabel<%= assessment._id %>">Enter Scores: <%= assessment.assessmentTypeId.name %></h5>
-                                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                </div>
-                                <div class="modal-body">
-                                  <div class="alert alert-info py-2">
-                                    Maximum Marks: <strong><%= assessment.maximumMarks %></strong>
-                                  </div>
-                                  <% if (enrolledStudents.length > 0) { %>
-                                    <table class="table table-sm align-middle">
-                                      <thead>
-                                        <tr>
-                                          <th>Student</th>
-                                          <th>Identifier</th>
-                                          <th style="width: 150px;">Score</th>
-                                        </tr>
-                                      </thead>
-                                      <tbody>
-                                        <% enrolledStudents.forEach((student, index) => { 
-                                            const existingScore = studentAssessments.find(sa => sa.studentId.toString() === student._id.toString() && sa.assessmentId.toString() === assessment._id.toString());
-                                        %>
-                                          <tr>
-                                            <td><%= student.userId.firstName %> <%= student.userId.lastName %></td>
-                                            <td><span class="text-muted"><%= student.userId.loginIdentifier %></span></td>
-                                            <td>
-                                              <input type="hidden" name="scoresData[<%= index %>][studentId]" value="<%= student._id %>">
-                                              <input type="number" name="scoresData[<%= index %>][score]" class="form-control form-control-sm" min="0" max="<%= assessment.maximumMarks %>" value="<%= existingScore ? existingScore.score : '' %>" step="0.1" required>
-                                            </td>
-                                          </tr>
-                                        <% }) %>
-                                      </tbody>
-                                    </table>
-                                  <% } else { %>
-                                    <p class="text-muted text-center py-3">No students enrolled.</p>
-                                  <% } %>
-                                </div>
-                                <div class="modal-footer">
-                                  <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                                  <button type="submit" class="btn btn-primary px-4" onclick="this.disabled=true; this.innerHTML='Saving...'; this.form.submit();">Save Scores</button>
-                                </div>
-                              </div>
-                            </form>
-                          </div>
-                        </div>
-
                       <% }) %>
                     </tbody>
                   </table>
@@ -177,19 +131,75 @@
       </div>
     </div>
 
+    <!-- Score Entry Modals (kept outside bulkAssessmentForm & tables to prevent illegal nested forms) -->
+    <% assessments.filter(a => a.status === 'Published').forEach(assessment => { %>
+      <div class="modal fade" id="scoreModal<%= assessment._id %>" tabindex="-1" aria-labelledby="scoreModalLabel<%= assessment._id %>" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+          <div class="modal-content border-0 shadow">
+            <form action="/lecturer/assessments/scores" method="POST" id="scoreForm<%= assessment._id %>" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }">
+              <input type="hidden" name="assessmentId" value="<%= assessment._id %>">
+              <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
+              <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold mb-0" id="scoreModalLabel<%= assessment._id %>">Enter Scores: <%= assessment.title %> (<%= assessment.assessmentTypeId ? assessment.assessmentTypeId.name : 'Unknown' %>)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <div class="alert alert-info py-2 small">
+                  Maximum Marks: <strong><%= assessment.maximumMarks %></strong> &middot; Weight: <strong><%= assessment.weight %>%</strong>. Leave blank to skip a student for now.
+                </div>
+                <% if (enrolledStudents.length > 0) { %>
+                  <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                      <thead>
+                        <tr>
+                          <th>Student</th>
+                          <th>Identifier</th>
+                          <th style="width: 150px;">Score</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% enrolledStudents.forEach((student, index) => {
+                            const existingScore = studentAssessments.find(sa => sa.studentId.toString() === student._id.toString() && sa.assessmentId.toString() === assessment._id.toString());
+                        %>
+                          <tr>
+                            <td><%= student.userId.firstName %> <%= student.userId.lastName %></td>
+                            <td><span class="text-muted"><%= student.userId.loginIdentifier %></span></td>
+                            <td>
+                              <input type="hidden" name="scoresData[<%= index %>][studentId]" value="<%= student._id %>">
+                              <input type="number" name="scoresData[<%= index %>][score]" class="form-control form-control-sm" min="0" max="<%= assessment.maximumMarks %>" value="<%= existingScore ? existingScore.score : '' %>" step="0.1" placeholder="0–<%= assessment.maximumMarks %>">
+                            </td>
+                          </tr>
+                        <% }) %>
+                      </tbody>
+                    </table>
+                  </div>
+                <% } else { %>
+                  <p class="text-muted text-center py-3 mb-0">No students enrolled.</p>
+                <% } %>
+              </div>
+              <div class="modal-footer border-top">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <% if (enrolledStudents.length > 0) { %>
+                  <button type="submit" class="btn btn-primary px-4">Save Scores</button>
+                <% } %>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+
     <!-- Create Assessment Modal -->
     <div class="modal fade" id="createAssessmentModal" tabindex="-1" aria-labelledby="createAssessmentModalLabel" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-scrollable">
-        <form action="/lecturer/assessments" method="POST" id="createAssessmentForm">
-          <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
-          <div class="modal-content border-0 shadow">
-            <div class="modal-header border-0 pb-0">
-              <h5 class="modal-title fw-bold" id="createAssessmentModalLabel">New Assessment</h5>
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+          <form action="/lecturer/assessments" method="POST" id="createAssessmentForm" onsubmit="const btn = document.getElementById('submitAssessmentBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }">
+            <input type="hidden" name="courseOfferingId" value="<%= selectedOffering._id %>">
+            <div class="modal-header border-bottom">
+              <h5 class="modal-title fw-bold mb-0" id="createAssessmentModalLabel">New Assessment</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-              <% const currentWeight = assessments.reduce((sum, a) => sum + a.weight, 0); %>
-              <% const remainingWeight = 100 - currentWeight; %>
               <div class="mb-3">
                 <label for="title" class="form-label small fw-bold">Assessment Title</label>
                 <input type="text" name="title" id="title" class="form-control" placeholder="e.g. Quiz 1" required maxlength="100">
@@ -199,17 +209,17 @@
                 <select name="assessmentTypeId" id="assessmentTypeId" class="form-select" required>
                   <option value="" disabled selected>Select Type...</option>
                   <% assessmentTypes.forEach(type => { %>
-                    <option value="<%= type._id %>"><%= type.name %> (Default Weight: <%= type.defaultWeight %>%)</option>
+                    <option value="<%= type._id %>" data-default-weight="<%= type.defaultWeight %>"><%= type.name %> (Default Weight: <%= type.defaultWeight %>%)</option>
                   <% }) %>
                 </select>
               </div>
               <div class="mb-3">
                 <label for="maximumMarks" class="form-label small fw-bold">Maximum Marks</label>
-                <input type="number" name="maximumMarks" id="maximumMarks" class="form-control" required min="1">
+                <input type="number" name="maximumMarks" id="maximumMarks" class="form-control" required min="1" step="0.5">
               </div>
               <div class="mb-3">
                 <label for="weight" class="form-label small fw-bold">Assessment Weight (%)</label>
-                <input type="number" name="weight" id="weight" class="form-control" required min="1" max="<%= remainingWeight %>" oninput="document.getElementById('weightError').style.display = this.value > <%= remainingWeight %> ? 'block' : 'none'">
+                <input type="number" name="weight" id="weight" class="form-control" required min="1" max="<%= remainingWeight %>" step="0.5" oninput="const err = document.getElementById('weightError'); if (err) err.style.display = parseFloat(this.value) > <%= remainingWeight %> ? 'block' : 'none';">
                 <div class="form-text mt-2">
                   <span class="d-block">Current Total Weight: <strong><%= currentWeight %>%</strong></span>
                   <span class="d-block">Remaining Weight: <strong><%= remainingWeight %>%</strong></span>
@@ -232,12 +242,12 @@
                 </select>
               </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
+            <div class="modal-footer border-top">
               <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-              <button type="submit" class="btn btn-primary px-4" id="submitAssessmentBtn" onclick="if(document.getElementById('weight').value <= <%= remainingWeight %>){this.disabled=true; this.innerHTML='Creating...'; this.form.submit();}">Create Assessment</button>
+              <button type="submit" class="btn btn-primary px-4" id="submitAssessmentBtn" <%= remainingWeight <= 0 ? 'disabled' : '' %>>Create Assessment</button>
             </div>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
   <% } %>

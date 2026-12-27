@@ -82,7 +82,13 @@
                     <select name="currentSemester" id="semesterSelect" class="form-select">
                       <option value="">Not Set</option>
                       <% semesters.forEach(semester => { %>
-                        <option value="<%= semester._id %>" data-session="<%= semester.sessionId && semester.sessionId._id ? semester.sessionId._id : semester.sessionId %>" <%= settings && settings.currentSemester && settings.currentSemester._id.toString() === semester._id.toString() ? 'selected' : '' %>><%= semester.name %></option>
+                        <%
+                          const semSessionId = semester.sessionId && semester.sessionId._id ? semester.sessionId._id : semester.sessionId;
+                          const semSessionName = semester.sessionId && semester.sessionId.name ? semester.sessionId.name : '';
+                        %>
+                        <option value="<%= semester._id %>" data-session="<%= semSessionId %>" <%= settings && settings.currentSemester && settings.currentSemester._id.toString() === semester._id.toString() ? 'selected' : '' %>>
+                          <%= semester.name %><%= semSessionName ? ' (' + semSessionName + ')' : '' %>
+                        </option>
                       <% }) %>
                     </select>
                   <% } else { %>
@@ -134,7 +140,12 @@
             </li>
             <li class="list-group-item bg-transparent px-0 border-primary border-opacity-25">
               <span class="text-muted small d-block">Semester</span>
-              <span class="fw-bold"><%= settings && settings.currentSemester ? settings.currentSemester.name : 'Not Set' %></span>
+              <span class="fw-bold">
+                <%= settings && settings.currentSemester ? settings.currentSemester.name : 'Not Set' %>
+                <% if (settings && settings.currentAcademicSession && settings.currentSemester) { %>
+                  <span class="text-muted fw-normal small">(<%= settings.currentAcademicSession.name %>)</span>
+                <% } %>
+              </span>
             </li>
             <li class="list-group-item bg-transparent px-0 border-primary border-opacity-25">
               <span class="text-muted small d-block">Grade Scale</span>
@@ -159,14 +170,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
       Array.from(semesterSelect.options).forEach(opt => {
         if (opt.value === "") {
-          opt.style.display = 'block';
+          opt.hidden = false;
+          opt.disabled = false;
           return;
         }
         if (opt.dataset.session === sessionId || !sessionId) {
-          opt.style.display = 'block';
+          opt.hidden = false;
+          opt.disabled = false;
           if (opt.selected) selectedOptionValid = true;
         } else {
-          opt.style.display = 'none';
+          opt.hidden = true;
+          opt.disabled = true;
         }
       });
 

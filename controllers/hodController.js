@@ -362,28 +362,56 @@ exports.postBulkLecturerRequestAction = async (req, res, next) => {
 
 exports.postBulkOfferingAction = async (req, res, next) => {
   try {
+    const HodProfile = require('../models/HodProfile');
+    const profile = await HodProfile.findOne({ userId: req.user._id, isDeleted: false });
+    if (!profile) throw new Error('HOD profile not found');
+
     const { action, offeringIds } = req.body;
     const CourseOffering = require('../models/CourseOffering');
-    
+    const Semester = require('../models/Semester');
+    const AuditService = require('../services/AuditService');
+
+    const ids = Array.isArray(offeringIds) ? offeringIds : [offeringIds];
     let successCount = 0;
-    
-    for (const offeringId of offeringIds) {
+    const errors = [];
+
+    for (const offeringId of ids) {
       try {
-        const offering = await CourseOffering.findById(offeringId);
-        if (offering && offering.status === 'Draft' && action === 'publish') {
-          if (!offering.lecturerId) {
-            throw new Error('Cannot publish offering without assigned lecturer');
-          }
-          offering.status = 'Published';
-          await offering.save();
-          successCount++;
+        const offering = await CourseOffering.findById(offeringId).populate('courseId');
+        if (!offering || !offering.courseId || offering.courseId.departmentId.toString() !== profile.departmentId.toString()) {
+          throw new Error('Course offering not found or unauthorized');
         }
+        if (action !== 'publish') {
+          throw new Error(`Unsupported action: ${action}`);
+        }
+        if (offering.status !== 'Draft') {
+          throw new Error(`${offering.courseId.code} is already ${offering.status}`);
+        }
+        if (!offering.lecturerId) {
+          throw new Error(`${offering.courseId.code}: Cannot publish offering without an assigned lecturer`);
+        }
+        const semester = await Semester.findById(offering.semesterId).lean();
+        if (!semester || semester.sessionId.toString() !== offering.sessionId.toString()) {
+          throw new Error(`${offering.courseId.code}: Semester does not match the offering's academic session`);
+        }
+        offering.status = 'Published';
+        await offering.save();
+        await AuditService.log('PUBLISH_COURSE_OFFERING', 'CourseOffering', offering._id, req.user, { status: 'Draft' }, { status: 'Published' }, req.ip, 'System');
+        successCount++;
       } catch (err) {
         console.error(`Failed to ${action} offering ${offeringId}:`, err);
+        errors.push(err.message);
       }
     }
-    
-    res.redirect(`/hod/offerings?success=${successCount}+offerings+successfully+${action}ed`);
+
+    if (successCount === 0) {
+      const errorMsg = errors.length > 0 ? errors[0] : 'No draft offerings were published.';
+      return res.redirect(`/hod/offerings?error=${encodeURIComponent(errorMsg)}`);
+    }
+
+    const successMsg = `${successCount} ${successCount === 1 ? 'offering' : 'offerings'} successfully published.`;
+    const redirectUrl = `/hod/offerings?success=${encodeURIComponent(successMsg)}${errors.length > 0 ? `&error=${encodeURIComponent(`${errors.length} failed: ${errors[0]}`)}` : ''}`;
+    res.redirect(redirectUrl);
   } catch (err) {
     res.redirect(`/hod/offerings?error=${encodeURIComponent(err.message)}`);
   }
@@ -626,28 +654,37 @@ exports.getOfferings = async (req, res, next) => {
     const HodProfile = require('../models/HodProfile');
     const profile = await HodProfile.findOne({ userId: req.user._id, isDeleted: false });
     if (!profile) {
-      return res.render('hod/course-offerings', { offerings: [], courses: [], sessions: [], semesters: [], lecturers: [], error: 'Your HOD profile is incomplete or not assigned to a department.' });
+      return res.render('hod/course-offerings', { offerings: [], courses: [], sessions: [], semesters: [], lecturers: [], activeSettings: null, error: 'Your HOD profile is incomplete or not assigned to a department.' });
     }
 
     const Course = require('../models/Course');
-    const courses = await Course.find({ departmentId: profile.departmentId, isDeleted: false }).lean();
-    const courseIds = courses.map(c => c._id);
+    const courses = await Course.find({
+      departmentId: profile.departmentId,
+      isDeleted: { $ne: true },
+      status: { $ne: 'Archived' }
+    }).sort({ level: 1, code: 1 }).lean();
+    const allDeptCourseIds = (await Course.find({ departmentId: profile.departmentId }).select('_id').lean()).map(c => c._id);
 
     const CourseOffering = require('../models/CourseOffering');
-    const offerings = await CourseOffering.find({ courseId: { $in: courseIds } })
+    const offerings = await CourseOffering.find({ courseId: { $in: allDeptCourseIds }, isDeleted: { $ne: true } })
       .populate('courseId')
       .populate('sessionId')
-      .populate('semesterId')
+      .populate({ path: 'semesterId', populate: { path: 'sessionId' } })
       .populate({ path: 'lecturerId', populate: { path: 'userId' } })
+      .sort({ createdAt: -1 })
       .lean();
 
     const AcademicSession = require('../models/AcademicSession');
     const Semester = require('../models/Semester');
+    const SystemSetting = require('../models/SystemSetting');
     const LecturerProfile = require('../models/LecturerProfile');
     const User = require('../models/User');
 
-    const sessions = await AcademicSession.find().lean();
-    const semesters = await Semester.find().lean();
+    const [sessions, semesters, activeSettings] = await Promise.all([
+      AcademicSession.find().sort({ createdAt: -1 }).lean(),
+      Semester.find().populate('sessionId').sort({ createdAt: -1 }).lean(),
+      SystemSetting.findOne().populate('currentAcademicSession currentSemester').lean()
+    ]);
     
     // Find lecturers in this department
     const lecturerProfiles = await LecturerProfile.find({ departmentId: profile.departmentId, isDeleted: false }).lean();
@@ -660,7 +697,7 @@ exports.getOfferings = async (req, res, next) => {
     });
 
     res.render('hod/course-offerings', { 
-      offerings, courses, sessions, semesters, lecturers, 
+      offerings, courses, sessions, semesters, lecturers, activeSettings,
       success: req.query.success, error: req.query.error 
     });
   } catch (err) {
@@ -675,30 +712,53 @@ exports.createOffering = async (req, res, next) => {
     if (!profile) throw new Error('HOD profile not found');
 
     const { courseId, sessionId, semesterId, capacity } = req.body;
+    const parsedCapacity = parseInt(capacity, 10);
+    if (Number.isNaN(parsedCapacity) || parsedCapacity < 1) {
+      throw new Error('Capacity must be a positive number.');
+    }
     
     const Course = require('../models/Course');
     const course = await Course.findById(courseId);
     if (!course || course.departmentId.toString() !== profile.departmentId.toString()) {
       throw new Error('Course not found or unauthorized');
     }
+    if (course.isDeleted === true || course.status === 'Archived') {
+      throw new Error('Cannot create an offering for an archived course.');
+    }
+
+    const AcademicSession = require('../models/AcademicSession');
+    const Semester = require('../models/Semester');
+    const [session, semester] = await Promise.all([
+      AcademicSession.findById(sessionId).lean(),
+      Semester.findById(semesterId).lean()
+    ]);
+    if (!session) {
+      throw new Error('Selected academic session was not found.');
+    }
+    if (!semester) {
+      throw new Error('Selected semester was not found.');
+    }
+    if (!semester.sessionId || semester.sessionId.toString() !== session._id.toString()) {
+      throw new Error(`Selected semester (${semester.name}) does not belong to the selected academic session (${session.name}).`);
+    }
 
     const CourseOffering = require('../models/CourseOffering');
     
-    // Check for duplicates unless allowed
-    const existing = await CourseOffering.findOne({ courseId, sessionId, semesterId, isDeleted: false });
+    // Check for duplicates
+    const existing = await CourseOffering.findOne({ courseId, sessionId, semesterId, isDeleted: { $ne: true } });
     if (existing) {
-      throw new Error('A course offering for this course, session, and semester already exists.');
+      throw new Error(`An offering for ${course.code} in ${session.name} - ${semester.name} already exists.`);
     }
 
     const offering = new CourseOffering({ 
-      courseId, sessionId, semesterId, capacity: parseInt(capacity), status: 'Draft' 
+      courseId, sessionId, semesterId, capacity: parsedCapacity, status: 'Draft' 
     });
     await offering.save();
 
     const AuditService = require('../services/AuditService');
-    await AuditService.log('CREATE_COURSE_OFFERING', 'CourseOffering', offering._id, offering, null, req.user._id, req.ip, 'System');
+    await AuditService.log('CREATE_COURSE_OFFERING', 'CourseOffering', offering._id, req.user, null, { courseId, sessionId, semesterId, capacity: parsedCapacity }, req.ip, 'System');
 
-    res.redirect('/hod/offerings?success=true');
+    res.redirect(`/hod/offerings?success=${encodeURIComponent(`Offering created for ${course.code} (${session.name} - ${semester.name}).`)}`);
   } catch (err) {
     res.redirect(`/hod/offerings?error=${encodeURIComponent(err.message)}`);
   }
@@ -711,24 +771,33 @@ exports.publishOffering = async (req, res, next) => {
     if (!profile) throw new Error('HOD profile not found');
 
     const CourseOffering = require('../models/CourseOffering');
-    const Course = require('../models/Course');
+    const Semester = require('../models/Semester');
     
     const offering = await CourseOffering.findById(req.params.id).populate('courseId');
-    if (!offering || offering.courseId.departmentId.toString() !== profile.departmentId.toString()) {
+    if (!offering || !offering.courseId || offering.courseId.departmentId.toString() !== profile.departmentId.toString()) {
       throw new Error('Course offering not found or unauthorized');
+    }
+
+    if (offering.status !== 'Draft') {
+      throw new Error(`Only Draft offerings can be published (current status: ${offering.status}).`);
     }
 
     if (!offering.lecturerId) {
       throw new Error('Cannot publish offering without an assigned lecturer.');
     }
 
+    const semester = await Semester.findById(offering.semesterId).lean();
+    if (!semester || semester.sessionId.toString() !== offering.sessionId.toString()) {
+      throw new Error('Cannot publish offering because its semester does not match its academic session.');
+    }
+
     offering.status = 'Published';
     await offering.save();
 
     const AuditService = require('../services/AuditService');
-    await AuditService.log('PUBLISH_COURSE_OFFERING', 'CourseOffering', offering._id, offering, null, req.user._id, req.ip, 'System');
+    await AuditService.log('PUBLISH_COURSE_OFFERING', 'CourseOffering', offering._id, req.user, { status: 'Draft' }, { status: 'Published' }, req.ip, 'System');
 
-    res.redirect('/hod/offerings?success=true');
+    res.redirect(`/hod/offerings?success=${encodeURIComponent(`${offering.courseId.code} offering published.`)}`);
   } catch (err) {
     res.redirect(`/hod/offerings?error=${encodeURIComponent(err.message)}`);
   }

@@ -29,7 +29,8 @@
               <% } %>
               
               <ul class="list-unstyled mb-4 small text-muted">
-                <li class="mb-2"><i class="fas fa-calendar-alt me-2"></i> Semester: <%= offering.semesterId ? offering.semesterId.name : 'N/A' %></li>
+                <% const courseSess = offering.sessionId ? offering.sessionId.name : (offering.semesterId && offering.semesterId.sessionId ? offering.semesterId.sessionId.name : ''); %>
+                <li class="mb-2"><i class="fas fa-calendar-alt me-2"></i> Term: <%= courseSess ? courseSess + ' - ' : '' %><%= offering.semesterId ? offering.semesterId.name : 'N/A' %></li>
                 <li class="mb-2"><i class="fas fa-layer-group me-2"></i> Capacity: <%= offering.capacity %> Students</li>
               </ul>
               
