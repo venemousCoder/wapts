@@ -1,59 +1,79 @@
 const GradeScale = require('../models/GradeScale');
 const SystemSetting = require('../models/SystemSetting');
+const { DEFAULT_GRADE_SCALE } = require('../config/gradeScale');
 
 class GradeService {
+  async getActiveGradeScale() {
+    const settings = await SystemSetting.findOne().lean();
+
+    if (settings && settings.activeGradeScale) {
+      const configured = await GradeScale.findOne({ _id: settings.activeGradeScale, isActive: true }).lean();
+      if (configured && Array.isArray(configured.grades) && configured.grades.length > 0) {
+        return configured;
+      }
+    }
+
+    const activeScheme = await GradeScale.findOne({
+      isActive: true,
+      grades: { $exists: true, $not: { $size: 0 } }
+    }).sort({ updatedAt: -1 }).lean();
+
+    return activeScheme || DEFAULT_GRADE_SCALE;
+  }
+
   async getActiveGradeScales() {
-    // Ideally retrieve the active scale from system settings
-    const settings = await SystemSetting.findOne();
-    let query = { isActive: true };
-    
-    // If settings has a specific active scale ID (could be an array if multiple allowed, but schema says single)
-    // Wait, the schema says SystemSetting has activeGradeScale which is a single ObjectId, meaning it points to a default scale?
-    // Actually, GradeScale records usually represent individual grades (e.g. A, B, C).
-    // Let's assume GradeScale collection holds all active grade definitions for the institution.
-    
-    const scales = await GradeScale.find(query).sort({ minimumScore: -1 });
-    return scales;
+    const activeScheme = await this.getActiveGradeScale();
+    if (activeScheme && Array.isArray(activeScheme.grades) && activeScheme.grades.length > 0) {
+      return [...activeScheme.grades]
+        .sort((a, b) => b.minScore - a.minScore)
+        .map((band) => ({
+          ...band,
+          minimumScore: band.minScore,
+          maximumScore: band.maxScore
+        }));
+    }
+
+    // Legacy fallback: flat GradeScale documents
+    const legacyScales = await GradeScale.find({ isActive: true, minimumScore: { $exists: true } })
+      .sort({ minimumScore: -1 })
+      .lean();
+    if (legacyScales.length > 0) return legacyScales;
+
+    return DEFAULT_GRADE_SCALE.grades.map((band) => ({
+      ...band,
+      minimumScore: band.minScore,
+      maximumScore: band.maxScore
+    }));
   }
 
   async convertScoreToGrade(score) {
-    const dbScales = await this.getActiveGradeScales();
-    
-    // Default NUC standard grade scales
-    const fallbackScales = [
-      { minimumScore: 70, maximumScore: 100, letterGrade: 'A', gradePoint: 5 },
-      { minimumScore: 60, maximumScore: 69.99, letterGrade: 'B', gradePoint: 4 },
-      { minimumScore: 50, maximumScore: 59.99, letterGrade: 'C', gradePoint: 3 },
-      { minimumScore: 45, maximumScore: 49.99, letterGrade: 'D', gradePoint: 2 },
-      { minimumScore: 40, maximumScore: 44.99, letterGrade: 'E', gradePoint: 1 },
-      { minimumScore: 0,  maximumScore: 39.99, letterGrade: 'F', gradePoint: 0 }
-    ];
+    const bands = await this.getActiveGradeScales();
 
-    // Try to match with DB scales first, if any, but only if it looks like a complete scale (e.g., >= 5 grades)
-    if (dbScales && dbScales.length >= 5) {
-      for (const scale of dbScales) {
-        if (score >= scale.minimumScore && score <= scale.maximumScore) {
+    if (bands && bands.length > 0) {
+      for (const band of bands) {
+        const min = band.minScore ?? band.minimumScore;
+        const max = band.maxScore ?? band.maximumScore;
+        if (score >= min && score <= max) {
           return {
-            letterGrade: scale.letterGrade,
-            gradePoint: scale.gradePoint,
-            isPass: scale.gradePoint > 0
+            letterGrade: band.letterGrade,
+            gradePoint: band.gradePoint,
+            isPass: band.gradePoint > 0
           };
         }
       }
     }
-    
-    // If no DB scales matched (e.g. they are misconfigured or empty), use fallback
-    for (const scale of fallbackScales) {
-      if (score >= scale.minimumScore && score <= scale.maximumScore) {
+
+    // Fallback to canonical NUC 5.0 scale
+    for (const band of DEFAULT_GRADE_SCALE.grades) {
+      if (score >= band.minScore && score <= band.maxScore) {
         return {
-          letterGrade: scale.letterGrade,
-          gradePoint: scale.gradePoint,
-          isPass: scale.gradePoint > 0
+          letterGrade: band.letterGrade,
+          gradePoint: band.gradePoint,
+          isPass: band.gradePoint > 0
         };
       }
     }
-    
-    // Final fallback if even the score is out of bounds (e.g. < 0 or > 100)
+
     return {
       letterGrade: 'F',
       gradePoint: 0,
@@ -73,7 +93,7 @@ class GradeService {
     }
 
     if (totalCreditUnits === 0) return 0;
-    
+
     return parseFloat((totalGradePoints / totalCreditUnits).toFixed(2));
   }
 }

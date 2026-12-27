@@ -6,6 +6,8 @@ const env = require('../config/env');
 const User = require('../models/User');
 const SystemSetting = require('../models/SystemSetting');
 const GradeScale = require('../models/GradeScale');
+const DegreeClass = require('../models/DegreeClass');
+const { DEFAULT_GRADE_SCALE, DEFAULT_DEGREE_CLASS } = require('../config/gradeScale');
 const Department = require('../models/Department');
 const HodProfile = require('../models/HodProfile');
 const LecturerProfile = require('../models/LecturerProfile');
@@ -55,15 +57,11 @@ async function seedDatabase() {
       minimumPassGrade: 40
     });
 
-    await GradeScale.create([
-      { minimumScore: 70, maximumScore: 100, letterGrade: 'A', gradePoint: 5 },
-      { minimumScore: 60, maximumScore: 69.99, letterGrade: 'B', gradePoint: 4 },
-      { minimumScore: 50, maximumScore: 59.99, letterGrade: 'C', gradePoint: 3 },
-      { minimumScore: 45, maximumScore: 49.99, letterGrade: 'D', gradePoint: 2 },
-      { minimumScore: 40, maximumScore: 44.99, letterGrade: 'E', gradePoint: 1 },
-      { minimumScore: 0,  maximumScore: 39.99, letterGrade: 'F', gradePoint: 0 }
-    ]);
-    console.log('Admin, Settings & Grade Scales created.');
+    const gradeScale = await GradeScale.create(DEFAULT_GRADE_SCALE);
+    await DegreeClass.create(DEFAULT_DEGREE_CLASS);
+    setting.activeGradeScale = gradeScale._id;
+    await setting.save();
+    console.log('Admin, Settings, NUC Grade Scale & Degree Classes created.');
 
     // 2. Departments & HODs
     const deptCS = await Department.create({ name: 'Computer Science', code: 'CSC', faculty: 'Science' });

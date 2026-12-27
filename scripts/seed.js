@@ -70,12 +70,32 @@ const seedDB = async () => {
       }, { departmentId: cscDept._id, level: 100, admissionYear: 2026 }, 'Student');
     }
 
+    // Create default NUC GradeScale & DegreeClass
+    const GradeScale = require('../models/GradeScale');
+    const DegreeClass = require('../models/DegreeClass');
+    const { DEFAULT_GRADE_SCALE, DEFAULT_DEGREE_CLASS } = require('../config/gradeScale');
+
+    let gradeScale = await GradeScale.findOne({ name: DEFAULT_GRADE_SCALE.name });
+    if (!gradeScale) {
+      console.log('Creating Default NUC Grade Scale...');
+      gradeScale = await GradeScale.create(DEFAULT_GRADE_SCALE);
+    }
+
+    const degreeClassCount = await DegreeClass.countDocuments();
+    if (degreeClassCount === 0) {
+      console.log('Creating Default NUC Degree Classification...');
+      await DegreeClass.create(DEFAULT_DEGREE_CLASS);
+    }
+
     // Create default settings
-    const settingsExist = await SystemSetting.findOne();
+    let settingsExist = await SystemSetting.findOne();
     if (!settingsExist) {
       console.log('Creating Default Settings...');
-      const settings = new SystemSetting({});
-      await settings.save();
+      settingsExist = new SystemSetting({ activeGradeScale: gradeScale._id });
+      await settingsExist.save();
+    } else if (!settingsExist.activeGradeScale) {
+      settingsExist.activeGradeScale = gradeScale._id;
+      await settingsExist.save();
     }
 
     // Create Assessment Types
