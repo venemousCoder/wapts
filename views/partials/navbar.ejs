@@ -6,16 +6,13 @@
       <i class="fas fa-bars text-primary"></i>
     </button>
 
-      <a href="/<%= user.role.toLowerCase() %>/dashboard" class="brand-lockup">
-        <span class="brand-mark">
-          <i class="fas fa-graduation-cap"></i>
-        </span>
-        <span class="d-flex align-items-center gap-2">
-          <span class="brand-wordmark">PMS</span>
-          <span class="brand-role-chip d-none d-sm-inline-block"><%= user.role %></span>
-        </span>
-      </a>
-    </div>
+    <!-- Mobile-only Brand (hidden on desktop since sidebar already shows WAPTS) -->
+    <a href="/<%= user.role.toLowerCase() %>/dashboard" class="brand-lockup d-md-none">
+      <span class="brand-mark">
+        <i class="fas fa-graduation-cap"></i>
+      </span>
+      <span class="brand-wordmark">WAPTS</span>
+    </a>
 
     <!-- Center: Command Search -->
     <div class="d-none d-lg-flex justify-content-center flex-grow-1 px-4">
@@ -27,7 +24,7 @@
     </div>
 
     <!-- Right: Notifications + User Menu -->
-    <div class="d-flex align-items-center gap-2 gap-sm-3">
+    <div class="d-flex align-items-center gap-2 gap-sm-3 ms-auto">
       <a href="/search" class="topbar-icon-btn d-lg-none" aria-label="Search">
         <i class="fas fa-search"></i>
       </a>
